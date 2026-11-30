@@ -3,17 +3,23 @@ import { AmountPad } from '../AmountPad'
 import { SheetHandle } from '../SheetHandle'
 import { haptic } from '../../lib/haptics'
 import { notify } from '../../lib/notify'
-import { isOutlierDay, isWorkTrip, perKmCost, PLACE_ICONS, routeDistance, tripDistance, tripSteps, workTripStats } from '../../lib/trips'
-import type { TripLog, TripMode, TripPlaceIcon } from '../../types'
+import { isOutlierDay, isWorkTrip, perKmCost, routeDistance, tripDistance, tripSteps, workTripStats } from '../../lib/trips'
+import type { TripLog, TripMode } from '../../types'
 import { TripIcon } from './TripIcons'
 import { TripMap } from './TripMap'
 import { FUEL, n0, n1, n2, soft, useTripData, VEHICLE } from './useTripData'
 
-export type TripSheetState = { kind: 'start'; from: string; to: string | null } | { kind: 'reading' } | { kind: 'result'; log: TripLog } | { kind: 'place' }
+export type TripSheetState =
+  | { kind: 'start'; from: string; to: string | null }
+  | { kind: 'reading' }
+  | { kind: 'result'; log: TripLog }
+  /** بدون id: مكان جديد. */
+  | { kind: 'place'; id?: string }
+  | { kind: 'places' }
 
 // ---------- عناصر مشتركة ----------
 
-function Shell({ title, lead, onClose, children, footer }: { title: string; lead?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Shell({ title, lead, onClose, children, footer }: { title: string; lead?: ReactNode; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   return (
     <div dir="rtl" className="fixed inset-0 z-[65] flex items-end justify-center">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-[6px]" style={{ animation: 'fade-in 180ms ease-out both' }} onClick={onClose} aria-hidden="true" />
@@ -107,7 +113,7 @@ export function ModeCards({ value, onChange }: { value: TripMode; onChange: (m: 
 // ---------- بدء مشوار ----------
 
 export function TripStartSheet({ initialFrom, initialTo, onClose }: { initialFrom: string; initialTo: string | null; onClose: () => void }) {
-  const { tripPlaces, tripLogs, tripSettings, vehicleOdometerKm, startTrip, place } = useTripData()
+  const { mapPlaces: tripPlaces, tripLogs, tripSettings, vehicleOdometerKm, startTrip, place } = useTripData()
   const [from, setFrom] = useState(initialFrom)
   const [to, setTo] = useState<string | null>(initialTo)
   const [picking, setPicking] = useState<'from' | 'to'>('to')
@@ -457,72 +463,3 @@ export function NoRateHint() {
     </Hint>
   )
 }
-
-// ---------- مكان جديد ----------
-
-export function TripPlaceSheet({ onClose, onSaved }: { onClose: () => void; onSaved: (id: string) => void }) {
-  const { tripPlaces, addTripPlace } = useTripData()
-  const [name, setName] = useState('')
-  const [icon, setIcon] = useState<TripPlaceIcon>('gym')
-  const [pin, setPin] = useState<{ x: number; y: number } | null>(null)
-
-  return (
-    <Shell title="مكان جديد" lead="اضغط على الخريطة بمكانه التقريبي، ما يحتاج دقة" onClose={onClose}>
-      <input
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        placeholder="اسم المكان · مثال: السوق"
-        maxLength={24}
-        className="mt-3 h-12 w-full rounded-[16px] border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 text-[14px] outline-none focus:border-[var(--color-accent-line)]"
-      />
-      <div className="mt-2.5 flex gap-2">
-        {PLACE_ICONS.map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => {
-              haptic('tick')
-              setIcon(k)
-            }}
-            className="qb-press grid h-11 flex-1 place-items-center rounded-[14px] border transition-colors"
-            style={icon === k ? { background: 'var(--color-accent)', color: 'var(--color-on-accent)', borderColor: 'var(--color-accent)' } : { background: 'rgba(255,255,255,.04)', color: 'var(--color-text-2)', borderColor: 'var(--color-border)' }}
-            aria-label={k}
-          >
-            <TripIcon name={k} size={18} />
-          </button>
-        ))}
-      </div>
-      <div className="mt-3">
-        <TripMap
-          places={tripPlaces}
-          tap="pin"
-          pin={pin ? { ...pin, icon, name: name.trim() } : null}
-          onPin={(p) => {
-            haptic('select')
-            setPin(p)
-          }}
-        />
-      </div>
-      <Hint icon="info" color="var(--color-text-2)">
-        الخريطة للتوضيح فقط. <b>المسافة تنحسب من العداد</b> أول مرة تروح له.
-      </Hint>
-      <button
-        type="button"
-        disabled={!pin}
-        onClick={() => {
-          if (!pin) return
-          haptic('success')
-          const id = addTripPlace({ name, icon, x: pin.x, y: pin.y })
-          notify('success', 'انحفظ المكان')
-          onSaved(id)
-        }}
-        className="qb-press mt-3.5 flex h-[50px] w-full items-center justify-center gap-2 rounded-[17px] text-[14px] font-semibold text-[var(--color-on-accent)] disabled:opacity-35"
-        style={{ background: 'linear-gradient(150deg, var(--color-accent-a), var(--color-accent-b))' }}
-      >
-        <TripIcon name="check" size={17} width={2.6} />
-        حفظ المكان
-      </button>
-    </Shell>
-  )
-}
-

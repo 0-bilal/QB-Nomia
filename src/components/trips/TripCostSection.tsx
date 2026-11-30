@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { haptic } from '../../lib/haptics'
 import { formatDate } from '../../lib/format'
@@ -6,7 +6,8 @@ import { ACCURACY_GOOD_DAYS, HOME_PLACE_ID, monthlyFromDaily, routeDistance, tri
 import { showUndoToast } from '../../lib/undoToast'
 import type { ActiveTrip, TripLog } from '../../types'
 import { TripIcon } from './TripIcons'
-import { TripMap, type CarMotion } from './TripMap'
+import { TripMap, type CarMotion, type TripMapHandle } from './TripMap'
+import { EditGlyph, MapZoomControls } from './TripPlaces'
 import { Hint, LegTile, NoRateHint, SplitBar, type TripSheetState } from './TripSheets'
 import { ACCURACY_META, dayCount, n0, n1, n2, soft, useTripData, VEHICLE } from './useTripData'
 
@@ -34,11 +35,12 @@ function Money({ value, size = 14 }: { value: number; size?: number }) {
  * قسم «تكلفة المشاوير» داخل صيانة السيارة: خريطة أماكنك، بطاقة مشوار العمل (أو
  * المشوار الجاري)، «مشوار آخر»، وآخر المشاوير.
  */
-export function TripCostSection({ onOpen, freshPlaceId }: { onOpen: (s: TripSheetState) => void; freshPlaceId?: string | null }) {
+export function TripCostSection({ onOpen, onExpandMap, freshPlaceId, selectedPlace }: { onOpen: (s: TripSheetState) => void; onExpandMap: (sel: string) => void; freshPlaceId?: string | null; selectedPlace?: string | null }) {
   const navigate = useNavigate()
   const d = useTripData()
-  const { tripPlaces, tripLogs, activeTrip, work, workPerKm, oncePerKm, accuracy, calibration, placeName } = d
-  const [sel, setSel] = useState<string>(freshPlaceId ?? WORK_PLACE_ID)
+  const { mapPlaces: tripPlaces, tripLogs, activeTrip, work, workPerKm, oncePerKm, accuracy, calibration, placeName } = d
+  const [sel, setSel] = useState<string>(selectedPlace ?? freshPlaceId ?? WORK_PLACE_ID)
+  const mapRef = useRef<TripMapHandle>(null)
   const selected = tripPlaces.some((p) => p.id === sel) ? sel : WORK_PLACE_ID
 
   // ---------- الخريطة ----------
@@ -46,7 +48,7 @@ export function TripCostSection({ onOpen, freshPlaceId }: { onOpen: (s: TripShee
   let info: ReactNode
   if (activeTrip) {
     const c = carState(activeTrip)
-    map = <TripMap places={tripPlaces} from={c.from} to={c.to} car={c.car} tap="none" />
+    map = <TripMap ref={mapRef} places={tripPlaces} from={c.from} to={c.to} car={c.car} tap="none" />
     info = (
       <>
         <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px]" style={{ background: soft(VEHICLE) }}>
@@ -68,6 +70,7 @@ export function TripCostSection({ onOpen, freshPlaceId }: { onOpen: (s: TripShee
     const label = dist ? `${n1(dist.mean)} كم${pk ? ` · ${n2(dist.mean * pk.total)} ر.س` : ''}` : 'ما سُجّل بعد'
     map = (
       <TripMap
+        ref={mapRef}
         places={tripPlaces}
         from={HOME_PLACE_ID}
         to={selected}
@@ -91,6 +94,14 @@ export function TripCostSection({ onOpen, freshPlaceId }: { onOpen: (s: TripShee
           <span className="block truncate text-[13px] font-semibold">المنزل ← {P.name}</span>
           <span className="block text-[11px] text-[var(--color-text-3)]">{dist ? (isWork ? 'مشوار العمل · ذهاب وعودة باليوم' : 'متوسط من مشاويرك المسجّلة') : 'أول مشوار له يحسب المسافة'}</span>
         </span>
+        <button
+          type="button"
+          aria-label="تعديل المكان"
+          onClick={() => onOpen({ kind: 'place', id: selected })}
+          className="qb-press grid h-[30px] w-[30px] flex-none place-items-center rounded-full border border-[var(--color-border-strong)] bg-white/[0.06] text-[var(--color-text-2)]"
+        >
+          <EditGlyph />
+        </button>
         {dist ? (
           pk ? (
             <span className="flex-none text-left">
@@ -125,18 +136,34 @@ export function TripCostSection({ onOpen, freshPlaceId }: { onOpen: (s: TripShee
         <div className="flex items-center justify-between px-3.5 pb-2.5 pt-3">
           <div>
             <div className="text-[13.5px] font-semibold">أماكنك</div>
-            <div className="text-[10.5px] text-[var(--color-text-3)]">{activeTrip ? 'المشوار الجاري' : 'اضغط مكان تشوف تكلفة مشواره'}</div>
+            <div className="text-[10.5px] text-[var(--color-text-3)]">{activeTrip ? 'المشوار الجاري' : 'اضغط مكان، وكبّر بإصبعين أو ضغطتين'}</div>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpen({ kind: 'place' })}
-            className="qb-press inline-flex h-[30px] items-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white/[0.06] px-3 text-[11.5px] font-semibold"
-          >
-            <TripIcon name="plus" size={13} width={2.4} />
-            مكان
-          </button>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              aria-label="قائمة الأماكن"
+              onClick={() => onOpen({ kind: 'places' })}
+              className="qb-press inline-flex h-[30px] items-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white/[0.06] px-3 text-[11.5px] font-semibold"
+            >
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+              </svg>
+              <span className="num">{tripPlaces.length}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpen({ kind: 'place' })}
+              className="qb-press inline-flex h-[30px] items-center gap-1.5 rounded-full border border-[var(--color-border-strong)] bg-white/[0.06] px-3 text-[11.5px] font-semibold"
+            >
+              <TripIcon name="plus" size={13} width={2.4} />
+              مكان
+            </button>
+          </div>
         </div>
-        <div className="px-2.5">{map}</div>
+        <div className="relative px-2.5">
+          {map}
+          <MapZoomControls mapRef={mapRef} onExpand={() => onExpandMap(selected)} className="left-[18px] top-2" />
+        </div>
         <div className="flex items-center gap-2.5 px-3.5 py-3">{info}</div>
       </div>
 

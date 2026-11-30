@@ -79,4 +79,47 @@ describe('trips in DataContext', () => {
     act(() => probe.data!.importSnapshot({ ...snap, tripPlaces: [] }))
     expect(probe.data!.tripPlaces.map((p) => p.id)).toEqual(['home', 'work'])
   })
+
+  it('deleting a place: unused is removed, used is archived (its trips keep its name), and both undo', () => {
+    let gym = ''
+    let mall = ''
+    act(() => {
+      gym = probe.data!.addTripPlace({ name: 'النادي', icon: 'gym', x: 136, y: 52 })
+    })
+    act(() => {
+      mall = probe.data!.addTripPlace({ name: 'السوق', icon: 'cart', x: 182, y: 150 })
+    })
+    act(() => probe.data!.startTrip({ fromPlaceId: 'home', toPlaceId: mall, mode: 'quick', odometerKm: 100 }))
+    act(() => void probe.data!.recordTripReading(111))
+
+    let r1: ReturnType<ReturnType<typeof useData>['deleteTripPlace']> = null
+    let r2: ReturnType<ReturnType<typeof useData>['deleteTripPlace']> = null
+    act(() => {
+      r1 = probe.data!.deleteTripPlace(gym)
+    })
+    act(() => {
+      r2 = probe.data!.deleteTripPlace(mall)
+    })
+    expect(r1).toMatchObject({ archived: false })
+    expect(r2).toMatchObject({ archived: true })
+    expect(probe.data!.tripPlaces.find((p) => p.id === gym)).toBeUndefined()
+    expect(probe.data!.tripPlaces.find((p) => p.id === mall)).toMatchObject({ name: 'السوق', archived: true })
+
+    act(() => probe.data!.restoreTripPlace(r1!))
+    act(() => probe.data!.restoreTripPlace(r2!))
+    expect(probe.data!.tripPlaces.find((p) => p.id === gym)).toBeTruthy()
+    expect(probe.data!.tripPlaces.find((p) => p.id === mall)!.archived).toBeUndefined()
+  })
+
+  it('home and work cannot be deleted, but can be moved and renamed', () => {
+    let r: ReturnType<ReturnType<typeof useData>['deleteTripPlace']> = null
+    act(() => {
+      r = probe.data!.deleteTripPlace('home')
+    })
+    expect(r).toBeNull()
+    act(() => probe.data!.updateTripPlace('home', { name: 'بيتي', x: 70.33, y: 140 }))
+    expect(probe.data!.tripPlaces.find((p) => p.id === 'home')).toMatchObject({ name: 'بيتي', x: 70.3, y: 140, icon: 'home' })
+    act(() => probe.data!.updateTripPlace('home', { name: '   ' }))
+    expect(probe.data!.tripPlaces.find((p) => p.id === 'home')!.name).toBe('بيتي')
+  })
 })

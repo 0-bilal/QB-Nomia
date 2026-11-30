@@ -13,7 +13,8 @@ import { rise } from '../lib/motion'
 import { VehicleLogSection, type LogScrollContext } from '../components/VehicleLogSection'
 import { TripCostSection } from '../components/trips/TripCostSection'
 import { TripCapsule } from '../components/trips/TripCapsule'
-import { TripPlaceSheet, TripReadingSheet, TripResultSheet, TripStartSheet, type TripSheetState } from '../components/trips/TripSheets'
+import { TripReadingSheet, TripResultSheet, TripStartSheet, type TripSheetState } from '../components/trips/TripSheets'
+import { TripMapFull, TripPlaceSheet, TripPlacesListSheet } from '../components/trips/TripPlaces'
 
 function EditIcon() {
   return (
@@ -118,6 +119,9 @@ export function VehicleScreen() {
   } = useData()
   const [tripSheet, setTripSheet] = useState<TripSheetState | null>(null)
   const [freshPlaceId, setFreshPlaceId] = useState<string | null>(null)
+  const [mapFull, setMapFull] = useState<string | null>(null)
+  const [sectionSel, setSectionSel] = useState<string | null>(null)
+  const [sectionKey, setSectionKey] = useState(0)
 
   const [activeType, setActiveType] = useState<OperationType>('oil')
   // الكبسولة العائمة تعرض «سجل العمليات · 11/2026» أثناء التمرير داخل السجل.
@@ -141,12 +145,39 @@ export function VehicleScreen() {
       {tripSheet?.kind === 'start' && <TripStartSheet initialFrom={tripSheet.from} initialTo={tripSheet.to} onClose={() => setTripSheet(null)} />}
       {tripSheet?.kind === 'reading' && activeTrip && <TripReadingSheet onClose={() => setTripSheet(null)} onFinished={(log) => setTripSheet({ kind: 'result', log })} />}
       {tripSheet?.kind === 'result' && <TripResultSheet log={tripSheet.log} onClose={() => setTripSheet(null)} />}
+      {mapFull && (
+        <TripMapFull
+          key={sectionKey}
+          initialSel={mapFull}
+          onClose={() => setMapFull(null)}
+          onStart={(to) => {
+            setMapFull(null)
+            setTripSheet({ kind: 'start', from: 'home', to })
+          }}
+          onEdit={(id) => setTripSheet({ kind: 'place', id })}
+          onList={() => setTripSheet({ kind: 'places' })}
+          onAdd={() => setTripSheet({ kind: 'place' })}
+        />
+      )}
+      {tripSheet?.kind === 'places' && (
+        <TripPlacesListSheet onClose={() => setTripSheet(null)} onEdit={(id) => setTripSheet({ kind: 'place', id })} onAdd={() => setTripSheet({ kind: 'place' })} />
+      )}
       {tripSheet?.kind === 'place' && (
         <TripPlaceSheet
+          key={tripSheet.id ?? 'new'}
+          placeId={tripSheet.id}
           onClose={() => setTripSheet(null)}
           onSaved={(id) => {
-            setFreshPlaceId(id)
+            if (!tripSheet.id) setFreshPlaceId(id)
+            setSectionSel(id === 'home' ? null : id)
+            setSectionKey((k) => k + 1)
+            if (mapFull) setMapFull(id)
             setTripSheet(null)
+          }}
+          onDeleted={() => {
+            setSectionSel(null)
+            setSectionKey((k) => k + 1)
+            if (mapFull) setMapFull('work')
           }}
         />
       )}
@@ -354,7 +385,7 @@ export function VehicleScreen() {
         </div>
       )}
 
-      <TripCostSection key={freshPlaceId ?? 'trips'} onOpen={setTripSheet} freshPlaceId={freshPlaceId} />
+      <TripCostSection key={`${freshPlaceId ?? 'trips'}-${sectionKey}`} onOpen={setTripSheet} onExpandMap={setMapFull} freshPlaceId={freshPlaceId} selectedPlace={sectionSel} />
 
       <VehicleLogSection onContextChange={setLogCtx} />
     </ScreenScroll>

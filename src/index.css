@@ -860,7 +860,7 @@ textarea:focus {
 .qb-trip-place .ring { fill: none; stroke: var(--color-vehicle); stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
 .qb-trip-place.sel .ring { animation: qb-trip-ring 2.2s ease-out infinite; }
 @keyframes qb-trip-ring { 0% { opacity: 0.7; transform: scale(1); } 100% { opacity: 0; transform: scale(2); } }
-.qb-trip-place text { font: 500 9.5px var(--font-sans); fill: var(--color-text-2); text-anchor: middle; }
+.qb-trip-place text { font: 500 9.5px var(--font-sans); fill: var(--color-text-2); text-anchor: middle; paint-order: stroke; stroke: #0c0c0f; stroke-width: 3px; stroke-linejoin: round; }
 .qb-trip-place.sel text, .qb-trip-place.new text { fill: var(--color-text); font-weight: 600; }
 .qb-trip-place .tag { font: 700 8px var(--font-sans); fill: var(--color-vehicle); }
 .qb-trip-drop { animation: qb-trip-drop 0.55s var(--ease-spring) both; transform-box: fill-box; transform-origin: bottom; }
