@@ -38,6 +38,8 @@ export function useTripData() {
       oncePerKm: perKmCost(rates, 'once'),
       placeName,
       place: (id: string | null | undefined) => tripPlaces.find((p) => p.id === id),
+      /** الأماكن الظاهرة على الخريطة (بدون المحذوفة اللي لها مشاوير بالسجل). */
+      mapPlaces: tripPlaces.filter((p) => !p.archived),
     }
   }, [data, tripLogs, tripPlaces, fuelLogs, oilChanges, vehicleOilIntervalKm, tripSettings])
 }

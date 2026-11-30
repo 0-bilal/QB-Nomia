@@ -13,7 +13,7 @@ import { reconcileDiff } from '../lib/reconcile'
 import { monthLedger, type MonthLedger } from '../lib/monthLedger'
 import { BUSINESS_NAME, BUSINESS_SOURCE_ID, clientSchedule, daysBetween, daysWord } from '../lib/business'
 import { findLogTransaction } from '../lib/vehicleLog'
-import { DEFAULT_TRIP_SETTINGS, ensureDefaultPlaces, finishTrip, stepCount, tripKindFor } from '../lib/trips'
+import { DEFAULT_TRIP_SETTINGS, ensureDefaultPlaces, finishTrip, HOME_PLACE_ID, stepCount, tripKindFor, WORK_PLACE_ID } from '../lib/trips'
 import type {
   Account,
   BillingCycle,
@@ -428,6 +428,10 @@ interface DataContextValue {
   /** أماكن خريطة المشاوير — المنزل والعمل دائمًا موجودين. */
   tripPlaces: TripPlace[]
   addTripPlace: (input: { name: string; icon: TripPlaceIcon; x: number; y: number }) => string
+  updateTripPlace: (id: string, patch: { name?: string; icon?: TripPlaceIcon; x?: number; y?: number }) => void
+  /** يشيل المكان من الخريطة (المنزل والعمل ما ينحذفون). له مشاوير؟ يُؤرشف حتى يبقى اسمه بالسجل. يرجّع ما يلزم للتراجع. */
+  deleteTripPlace: (id: string) => TripPlaceRemoval | null
+  restoreTripPlace: (removal: TripPlaceRemoval) => void
   tripLogs: TripLog[]
   tripSettings: TripSettings
   updateTripSettings: (patch: Partial<TripSettings>) => void
@@ -559,6 +563,12 @@ export interface BusinessClientInput {
   cycleMonths: number
   /** موعد التجديد القادم. */
   nextDueDate: string
+}
+
+export interface TripPlaceRemoval {
+  place: TripPlace
+  index: number
+  archived: boolean
 }
 
 export interface DataSnapshot {
@@ -1786,6 +1796,28 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const place: TripPlace = { id: makeId(), name: input.name.trim() || 'مكان جديد', icon: input.icon, x: Math.round(input.x), y: Math.round(input.y) }
         persistTripPlaces([...tripPlaces, place])
         return place.id
+      },
+      updateTripPlace(id, patch) {
+        const clean = { ...patch }
+        if (clean.name !== undefined) clean.name = clean.name.trim() || undefined
+        if (clean.x !== undefined) clean.x = Math.round(clean.x * 10) / 10
+        if (clean.y !== undefined) clean.y = Math.round(clean.y * 10) / 10
+        persistTripPlaces(tripPlaces.map((p) => (p.id === id ? { ...p, ...Object.fromEntries(Object.entries(clean).filter(([, v]) => v !== undefined)) } : p)))
+      },
+      deleteTripPlace(id) {
+        if (id === HOME_PLACE_ID || id === WORK_PLACE_ID) return null
+        if (activeTrip && (activeTrip.fromPlaceId === id || activeTrip.toPlaceId === id)) return null
+        const index = tripPlaces.findIndex((p) => p.id === id)
+        if (index < 0) return null
+        const place = tripPlaces[index]
+        const used = tripLogs.some((l) => l.fromPlaceId === id || l.toPlaceId === id)
+        persistTripPlaces(used ? tripPlaces.map((p) => (p.id === id ? { ...p, archived: true } : p)) : tripPlaces.filter((p) => p.id !== id))
+        return { place, index, archived: used }
+      },
+      restoreTripPlace(removal) {
+        const { place, index, archived } = removal
+        if (archived) persistTripPlaces(tripPlaces.map((p) => (p.id === place.id ? { ...p, archived: undefined } : p)))
+        else if (!tripPlaces.some((p) => p.id === place.id)) persistTripPlaces([...tripPlaces.slice(0, index), place, ...tripPlaces.slice(index)])
       },
       tripLogs,
       tripSettings,
