@@ -11,6 +11,9 @@ import { SheetHandle } from '../components/SheetHandle'
 import { IconBubble, RingProgress, Segmented, StatTile } from '../components/ui'
 import { rise } from '../lib/motion'
 import { VehicleLogSection, type LogScrollContext } from '../components/VehicleLogSection'
+import { TripCostSection } from '../components/trips/TripCostSection'
+import { TripCapsule } from '../components/trips/TripCapsule'
+import { TripPlaceSheet, TripReadingSheet, TripResultSheet, TripStartSheet, type TripSheetState } from '../components/trips/TripSheets'
 
 function EditIcon() {
   return (
@@ -111,7 +114,10 @@ export function VehicleScreen() {
     fuelTankCapacityL,
     setFuelTankCapacityL,
     fuelLogs,
+    activeTrip,
   } = useData()
+  const [tripSheet, setTripSheet] = useState<TripSheetState | null>(null)
+  const [freshPlaceId, setFreshPlaceId] = useState<string | null>(null)
 
   const [activeType, setActiveType] = useState<OperationType>('oil')
   // الكبسولة العائمة تعرض «سجل العمليات · 11/2026» أثناء التمرير داخل السجل.
@@ -131,7 +137,19 @@ export function VehicleScreen() {
   const oilColor = oil ? (oil.overdue ? 'var(--color-expense)' : oil.dueSoon ? 'var(--color-subscription)' : vColor) : vColor
 
   return (
-    <ScreenScroll header={<ScreenHeader title="صيانة السيارة" onBack={() => navigate(-1)} capsuleTitle={logCtx ? 'سجل العمليات' : undefined} capsuleMeta={logCtx?.month ?? undefined} />}>
+    <ScreenScroll header={<ScreenHeader title="صيانة السيارة" onBack={() => navigate(-1)} capsuleTitle={logCtx ? 'سجل العمليات' : undefined} capsuleMeta={logCtx?.month ?? undefined} capsule={activeTrip ? <TripCapsule trip={activeTrip} onRecord={() => setTripSheet({ kind: 'reading' })} /> : undefined} />}>
+      {tripSheet?.kind === 'start' && <TripStartSheet initialFrom={tripSheet.from} initialTo={tripSheet.to} onClose={() => setTripSheet(null)} />}
+      {tripSheet?.kind === 'reading' && activeTrip && <TripReadingSheet onClose={() => setTripSheet(null)} onFinished={(log) => setTripSheet({ kind: 'result', log })} />}
+      {tripSheet?.kind === 'result' && <TripResultSheet log={tripSheet.log} onClose={() => setTripSheet(null)} />}
+      {tripSheet?.kind === 'place' && (
+        <TripPlaceSheet
+          onClose={() => setTripSheet(null)}
+          onSaved={(id) => {
+            setFreshPlaceId(id)
+            setTripSheet(null)
+          }}
+        />
+      )}
       {editing === 'odometer' && (
         <NumberSheet
           label="عداد السيارة الحالي"
@@ -335,6 +353,8 @@ export function VehicleScreen() {
           <StatTile label="الزيت" value={formatMoney(costStats.oilCostTotal)} color={vColor} icon={<CarIcon size={17} />} sub={`الإجمالي ${formatMoney(costStats.totalCost)}`} />
         </div>
       )}
+
+      <TripCostSection key={freshPlaceId ?? 'trips'} onOpen={setTripSheet} freshPlaceId={freshPlaceId} />
 
       <VehicleLogSection onContextChange={setLogCtx} />
     </ScreenScroll>

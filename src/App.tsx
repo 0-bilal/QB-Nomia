@@ -40,6 +40,7 @@ import { SyncUpgradeScreen } from './screens/SyncUpgradeScreen'
 import { CalculatorScreen } from './screens/CalculatorScreen'
 import { VehicleScreen } from './screens/VehicleScreen'
 import { LogVehicleScreen } from './screens/LogVehicleScreen'
+import { WorkTripScreen } from './screens/WorkTripScreen'
 import { MonthTreeScreen } from './screens/trail/MonthTreeScreen'
 import { MonthTreeDetailScreen } from './screens/trail/MonthTreeDetailScreen'
 import { IntroScreen } from './screens/onboarding/IntroScreen'
@@ -129,6 +130,7 @@ export default function App() {
         <Route path="calculator" element={<CalculatorScreen />} />
         <Route path="vehicle" element={<VehicleScreen />} />
         <Route path="vehicle/log/:type" element={<LogVehicleScreen />} />
+        <Route path="vehicle/trips/work" element={<WorkTripScreen />} />
         <Route path="vehicle/log/:type/:id" element={<LogVehicleScreen />} />
         <Route path="trail" element={<MonthTreeScreen />} />
         <Route path="trail/:month" element={<MonthTreeDetailScreen />} />
