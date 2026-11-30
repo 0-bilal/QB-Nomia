@@ -23,6 +23,8 @@ interface ScreenHeaderProps {
   capsuleDot?: string
   /** جزء ثانٍ في الكبسولة بعد العنوان (مثل الشهر الحالي في قائمة مقسّمة بالأشهر). */
   capsuleMeta?: string
+  /** كبسولة سياقية بدل كبسولة العنوان (مثل «مشوار جاري») — ظاهرة دائمًا وقابلة للضغط. */
+  capsule?: ReactNode
 }
 
 /**
@@ -30,7 +32,7 @@ interface ScreenHeaderProps {
  * عريض بلا كبسولة بجانبه، وخانة إجراء اختيارية بالطرف المقابل. اسحب من حافة
  * الشاشة اليمنى للرجوع (ScreenScroll) كبديل للزر.
  */
-export function ScreenHeader({ title, onBack, cancelLabel, right, className = 'pt-8 pb-5', capsuleTitle, capsuleDot, capsuleMeta }: ScreenHeaderProps) {
+export function ScreenHeader({ title, onBack, cancelLabel, right, className = 'pt-8 pb-5', capsuleTitle, capsuleDot, capsuleMeta, capsule }: ScreenHeaderProps) {
   // داخل ScreenScroll: العنوان الكبير بالمحتوى (يتمرر)، وهنا كبسولة تظهر بعد تمريره — النمط "ج".
   const { managed, scrolled } = useContext(ScreenTitleContext)
   return (
@@ -38,11 +40,12 @@ export function ScreenHeader({ title, onBack, cancelLabel, right, className = 'p
       data-floating-chrome={managed ? '' : undefined}
       className={`safe-top relative z-10 flex items-center justify-between gap-3 px-5 ${managed ? 'pb-3 pt-3' : className}`}
     >
-      {managed && (
+      {managed && !capsule && (
         <div className="pointer-events-none absolute inset-x-0 bottom-3" style={{ height: 40 }}>
           <FloatingTitle title={capsuleTitle ?? title} dot={capsuleDot} meta={capsuleMeta} visible={scrolled} />
         </div>
       )}
+      {managed && capsule && <div className="pointer-events-none absolute inset-x-[64px] bottom-3 z-10 flex h-10 justify-center"><div className="pointer-events-auto max-w-full">{capsule}</div></div>}
       <div className="pointer-events-auto flex min-w-0 items-center gap-3">
         {onBack &&
           (cancelLabel ? (

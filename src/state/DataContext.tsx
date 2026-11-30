@@ -13,6 +13,7 @@ import { reconcileDiff } from '../lib/reconcile'
 import { monthLedger, type MonthLedger } from '../lib/monthLedger'
 import { BUSINESS_NAME, BUSINESS_SOURCE_ID, clientSchedule, daysBetween, daysWord } from '../lib/business'
 import { findLogTransaction } from '../lib/vehicleLog'
+import { DEFAULT_TRIP_SETTINGS, ensureDefaultPlaces, finishTrip, stepCount, tripKindFor } from '../lib/trips'
 import type {
   Account,
   BillingCycle,
@@ -43,6 +44,12 @@ import type {
   BusinessClient,
   BusinessClientKind,
   BusinessClientStatus,
+  ActiveTrip,
+  TripLog,
+  TripMode,
+  TripPlace,
+  TripPlaceIcon,
+  TripSettings,
 } from '../types'
 
 const ACCOUNTS_KEY = 'qbnomia.accounts'
@@ -73,6 +80,11 @@ const STORE_DEBT_PAYMENTS_KEY = 'qbnomia.storeDebtPayments'
 const CONTRIBUTIONS_KEY = 'qbnomia.contributions'
 const RECONCILIATIONS_KEY = 'qbnomia.reconciliations'
 const BUSINESS_CLIENTS_KEY = 'qbnomia.businessClients'
+const TRIP_PLACES_KEY = 'qbnomia.trips.places'
+const TRIP_LOGS_KEY = 'qbnomia.trips.logs'
+const TRIP_SETTINGS_KEY = 'qbnomia.trips.settings'
+/** المشوار الجاري — على هذا الجهاز فقط (ما يدخل النسخة الاحتياطية)، ويبقى لو انقفل التطبيق. */
+const ACTIVE_TRIP_KEY = 'qbnomia.trips.active'
 /** فئة مخصَّصة لحركات سداد ديون المتاجر — نفس مبدأ REQUIRED_DEFAULT_CATEGORIES. */
 const STORE_DEBT_CATEGORY_ID = 'cat-store-debt'
 
@@ -413,6 +425,21 @@ interface DataContextValue {
   /** تحصيل من عميل: حركة دخل بمصدر النشاط في الحساب المختار. */
   collectClientPayment: (input: { clientId: string; amount: number; accountId: string; date: string; note?: string }) => void
   contributions: Contribution[]
+  /** أماكن خريطة المشاوير — المنزل والعمل دائمًا موجودين. */
+  tripPlaces: TripPlace[]
+  addTripPlace: (input: { name: string; icon: TripPlaceIcon; x: number; y: number }) => string
+  tripLogs: TripLog[]
+  tripSettings: TripSettings
+  updateTripSettings: (patch: Partial<TripSettings>) => void
+  activeTrip: ActiveTrip | null
+  /** يبدأ مشوار بقراءة العداد الأولى (ويحدّث عداد السيارة). */
+  startTrip: (input: { fromPlaceId: string; toPlaceId: string; mode: TripMode; odometerKm: number }) => void
+  /** يضيف القراءة التالية — آخر قراءة تنهي المشوار وترجّع سجله. */
+  recordTripReading: (odometerKm: number) => TripLog | null
+  cancelTrip: () => void
+  setTripExcluded: (id: string, excluded: boolean) => void
+  deleteTripLog: (id: string) => TripLog | null
+  restoreTripLog: (log: TripLog) => void
   reconciliations: Reconciliation[]
   /** يعتمد مطابقة حساب ويرجّع سجلها — بدون فرق يحفظ التاريخ فقط. */
   reconcileAccount: (input: ReconcileInput) => Reconciliation | null
@@ -559,6 +586,9 @@ export interface DataSnapshot {
   businessClients?: BusinessClient[]
   contributions?: Contribution[]
   reconciliations?: Reconciliation[]
+  tripPlaces?: TripPlace[]
+  tripLogs?: TripLog[]
+  tripSettings?: TripSettings
   /** الملف الشخصي (الاسم، المخاطبة، تاريخ الميلاد...) — محفوظ خارج حالة البيانات (lib/profile). */
   profile?: UserProfile | null
 }
@@ -707,6 +737,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [businessClients, setBusinessClients] = useState<BusinessClient[]>(() => loadJSON(BUSINESS_CLIENTS_KEY, []))
   const [contributions, setContributions] = useState<Contribution[]>(() => loadJSON(CONTRIBUTIONS_KEY, []))
   const [reconciliations, setReconciliations] = useState<Reconciliation[]>(() => loadJSON(RECONCILIATIONS_KEY, []))
+  const [tripPlaces, setTripPlaces] = useState<TripPlace[]>(() => ensureDefaultPlaces(loadJSON(TRIP_PLACES_KEY, [])))
+  const [tripLogs, setTripLogs] = useState<TripLog[]>(() => loadJSON(TRIP_LOGS_KEY, []))
+  const [tripSettings, setTripSettings] = useState<TripSettings>(() => ({ ...DEFAULT_TRIP_SETTINGS, ...loadJSON<Partial<TripSettings>>(TRIP_SETTINGS_KEY, {}) }))
+  const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(() => loadJSON<ActiveTrip | null>(ACTIVE_TRIP_KEY, null))
 
   function persistAccounts(next: Account[]) {
     setAccounts(next)
@@ -807,6 +841,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setReconciliations(next)
     saveJSON(RECONCILIATIONS_KEY, next)
   }
+  function persistTripPlaces(next: TripPlace[]) {
+    setTripPlaces(next)
+    saveJSON(TRIP_PLACES_KEY, next)
+  }
+  function persistTripLogs(next: TripLog[]) {
+    setTripLogs(next)
+    saveJSON(TRIP_LOGS_KEY, next)
+  }
+  function persistTripSettings(next: TripSettings) {
+    setTripSettings(next)
+    saveJSON(TRIP_SETTINGS_KEY, next)
+  }
+  function persistActiveTrip(next: ActiveTrip | null) {
+    setActiveTrip(next)
+    if (next) saveJSON(ACTIVE_TRIP_KEY, next)
+    else localStorage.removeItem(ACTIVE_TRIP_KEY)
+  }
 
   // يرفع نسخة خلفية تلقائيًا لجوجل شيت بعد أي تعديل حقيقي على البيانات —
   // بلا حاجة لفتح "المزيد" والضغط "رفع" يدويًا. يُستثنى أول تحميل للتطبيق
@@ -849,9 +900,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       businessClients,
       contributions,
       reconciliations,
+      tripPlaces,
+      tripLogs,
+      tripSettings,
     }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, people, loanTransactions, categories, incomeSources, transactions, subscriptions, commitments, recurringTransactions, monthlyBudgetLimit, zakatPayments, vehicleOdometerKm, vehicleOilIntervalKm, vehicleOilBaselineKm, oilChanges, fuelTankCapacityL, fuelLogs, salaryAdvances, salaryViolations, storeDebts, storeDebtPayments, businessClients, contributions, reconciliations])
+  }, [accounts, people, loanTransactions, categories, incomeSources, transactions, subscriptions, commitments, recurringTransactions, monthlyBudgetLimit, zakatPayments, vehicleOdometerKm, vehicleOilIntervalKm, vehicleOilBaselineKm, oilChanges, fuelTankCapacityL, fuelLogs, salaryAdvances, salaryViolations, storeDebts, storeDebtPayments, businessClients, contributions, reconciliations, tripPlaces, tripLogs, tripSettings])
 
   const value = useMemo<DataContextValue>(() => {
     const clientNextDue = (c: BusinessClient) => clientSchedule(c, transactions).nextDueDate
@@ -1727,6 +1781,59 @@ export function DataProvider({ children }: { children: ReactNode }) {
       deleteContribution(id: string) {
         persistContributions(contributions.filter((c) => c.id !== id))
       },
+      tripPlaces,
+      addTripPlace(input) {
+        const place: TripPlace = { id: makeId(), name: input.name.trim() || 'مكان جديد', icon: input.icon, x: Math.round(input.x), y: Math.round(input.y) }
+        persistTripPlaces([...tripPlaces, place])
+        return place.id
+      },
+      tripLogs,
+      tripSettings,
+      updateTripSettings(patch) {
+        persistTripSettings({ ...tripSettings, ...patch })
+      },
+      activeTrip,
+      startTrip(input) {
+        persistActiveTrip({
+          kind: tripKindFor(input.fromPlaceId, input.toPlaceId),
+          mode: input.mode,
+          fromPlaceId: input.fromPlaceId,
+          toPlaceId: input.toPlaceId,
+          startedAt: new Date().toISOString(),
+          readings: [input.odometerKm],
+        })
+        if (input.mode !== tripSettings.defaultMode && tripKindFor(input.fromPlaceId, input.toPlaceId) === 'work') persistTripSettings({ ...tripSettings, defaultMode: input.mode })
+        persistVehicleOdometerKm(Math.max(vehicleOdometerKm ?? 0, input.odometerKm))
+      },
+      recordTripReading(odometerKm) {
+        if (!activeTrip) return null
+        const next: ActiveTrip = { ...activeTrip, readings: [...activeTrip.readings, odometerKm] }
+        persistVehicleOdometerKm(Math.max(vehicleOdometerKm ?? 0, odometerKm))
+        if (next.readings.length < stepCount(next)) {
+          persistActiveTrip(next)
+          return null
+        }
+        const log = finishTrip(next, makeId(), localIso(new Date()))
+        persistTripLogs([log, ...tripLogs])
+        persistActiveTrip(null)
+        return log
+      },
+      cancelTrip() {
+        persistActiveTrip(null)
+      },
+      setTripExcluded(id, excluded) {
+        persistTripLogs(tripLogs.map((l) => (l.id === id ? { ...l, excluded: excluded || undefined } : l)))
+      },
+      deleteTripLog(id) {
+        const log = tripLogs.find((l) => l.id === id)
+        if (!log) return null
+        persistTripLogs(tripLogs.filter((l) => l.id !== id))
+        return log
+      },
+      restoreTripLog(log) {
+        if (tripLogs.some((l) => l.id === log.id)) return
+        persistTripLogs([log, ...tripLogs].sort((a, b) => b.date.localeCompare(a.date) || b.endKm - a.endKm))
+      },
       reconciliations,
       reconcileAccount(input: ReconcileInput) {
         const account = accounts.find((a) => a.id === input.accountId)
@@ -2252,6 +2359,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
           businessClients,
           contributions,
           reconciliations,
+          tripPlaces,
+          tripLogs,
+          tripSettings,
           profile: getProfile(),
         }
       },
@@ -2281,12 +2391,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
         persistBusinessClients(snapshot.businessClients ?? [])
         persistContributions(snapshot.contributions ?? [])
         persistReconciliations(snapshot.reconciliations ?? [])
+        persistTripPlaces(ensureDefaultPlaces(snapshot.tripPlaces ?? []))
+        persistTripLogs(snapshot.tripLogs ?? [])
+        persistTripSettings({ ...DEFAULT_TRIP_SETTINGS, ...snapshot.tripSettings })
         // نسخة قديمة بدون ملف شخصي ما تمسح الملف الحالي.
         if (snapshot.profile) saveProfile(snapshot.profile)
       },
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, people, loanTransactions, categories, incomeSources, transactions, subscriptions, commitments, recurringTransactions, monthlyBudgetLimit, zakatPayments, vehicleOdometerKm, vehicleOilIntervalKm, vehicleOilBaselineKm, oilChanges, fuelTankCapacityL, fuelLogs, salaryAdvances, salaryViolations, storeDebts, storeDebtPayments, businessClients, contributions, reconciliations])
+  }, [accounts, people, loanTransactions, categories, incomeSources, transactions, subscriptions, commitments, recurringTransactions, monthlyBudgetLimit, zakatPayments, vehicleOdometerKm, vehicleOilIntervalKm, vehicleOilBaselineKm, oilChanges, fuelTankCapacityL, fuelLogs, salaryAdvances, salaryViolations, storeDebts, storeDebtPayments, businessClients, contributions, reconciliations, tripPlaces, tripLogs, tripSettings, activeTrip])
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }

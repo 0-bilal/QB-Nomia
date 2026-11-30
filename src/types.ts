@@ -51,6 +51,59 @@ export interface FuelLog {
   transactionId?: string
 }
 
+/** أيقونة مكان على خريطة المشاوير المرسومة. */
+export type TripPlaceIcon = 'home' | 'work' | 'gym' | 'people' | 'cart' | 'star' | 'pin'
+
+/** مكان محفوظ على خريطة المشاوير — x وy موضعه على الرسم (0..340 × 0..200) للتوضيح فقط، والمسافة دائمًا من العداد. */
+export interface TripPlace {
+  id: string
+  name: string
+  icon: TripPlaceIcon
+  x: number
+  y: number
+}
+
+/** سريع: قراءتان باليوم (خروج من البيت ورجوع له). مفصّل: الذهاب والعودة كل واحد لحاله (4 قراءات). */
+export type TripMode = 'quick' | 'detailed'
+/** work: يوم دوام (المنزل ← العمل ← المنزل). once: مشوار بين مكانين. */
+export type TripKind = 'work' | 'once'
+
+/** مشوار مكتمل — للتقدير فقط، ما يُسجَّل مصروف (البنزين محسوب من التعبئات). */
+export interface TripLog {
+  id: string
+  date: string
+  kind: TripKind
+  mode?: TripMode
+  fromPlaceId: string
+  toPlaceId: string
+  /** أول قراءة عداد وآخر قراءة. */
+  startKm: number
+  endKm: number
+  /** يوم دوام مفصّل: مسافة الذهاب والعودة. */
+  goKm?: number
+  backKm?: number
+  /** مستبعد من المتوسط (يوم فيه لفّة إضافية). */
+  excluded?: boolean
+  createdAt?: string
+}
+
+/** مشوار جاري — يُحفظ على الجهاز فورًا، فيبقى لو انقفل التطبيق. */
+export interface ActiveTrip {
+  kind: TripKind
+  mode: TripMode
+  fromPlaceId: string
+  toPlaceId: string
+  startedAt: string
+  readings: number[]
+}
+
+export interface TripSettings {
+  workDaysPerWeek: number
+  defaultMode: TripMode
+  /** معايرة الاستهلاك بالخزان: تبدأ من أول تعبئة كاملة عدادها أكبر من هذا الرقم — null = غير مفعّلة. */
+  calibrationAfterKm?: number | null
+}
+
 /** سلفة راتب — مبلغ يُستلم مقدَّمًا (يُسجَّل كدخل بحسابه فورًا) ويُخصم تلقائيًا من أول حركة دخل "راتب" تُسجَّل بعدها. */
 export interface SalaryAdvance {
   id: string
