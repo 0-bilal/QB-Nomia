@@ -195,6 +195,18 @@
   .stepper button{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.07);display:grid;place-items:center}
   .stepper b{font:700 14px var(--font-num);min-width:20px;text-align:center}
 
+  .stoprow{display:flex;align-items:center;gap:10px;padding:9px 12px;width:100%;text-align:right;border-radius:16px;border:1px solid transparent;transition:background .2s,border-color .2s}
+  .stoprow.on{background:color-mix(in srgb,var(--vehicle) 9%,transparent);border-color:color-mix(in srgb,var(--vehicle) 45%,transparent)}
+  .stoprow .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:700 11px var(--font-num);background:var(--surface-hi);flex:none}
+  .stoprow.on .n{background:var(--vehicle);color:var(--on-accent)}
+  .stoprow .pl2{flex:1;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600}
+  .stoprow .km{font:600 13px var(--font-num)}
+  .stoprow .rm{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--expense);background:color-mix(in srgb,var(--expense) 12%,transparent)}
+  .moved{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:999px;font-size:9.5px;font-weight:700;background:var(--sub);color:#0a0a0c}
+  .acts{display:flex;gap:6px;padding:0 14px 12px}
+  .acts button{flex:1;height:36px;border-radius:12px;font-size:12px;font-weight:600;border:1px solid var(--border-strong);background:rgba(255,255,255,.05)}
+  .acts button.red{border:0;background:color-mix(in srgb,var(--expense) 14%,transparent);color:var(--expense)}
+  .err{color:var(--expense)}
   .notes{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:16px}
   .notes h2{font-size:15px;font-weight:600;margin-bottom:8px}
   .notes li{font-size:12px;color:var(--text-2);line-height:1.9;margin-right:16px}
@@ -230,6 +242,7 @@
     <li><b>أكثر من مكان عمل:</b> مفتاح «مكان عمل» بتعديل المكان، بأيام دوام لكل واحد. كل مكان عمل له بطاقة بتكلفة اليوم والشهر، وعلى الخريطة علامة زرقاء صغيرة (`commitment`).</li>
     <li><b>مساراتي:</b> مرتبة بالأكثر تكلفة بالفترة (هذا الشهر، الشهر الماضي، الكل)، مع شريط نصيب كل مسار من مجموع الفترة.</li>
     <li><b>صفحة المسار:</b> خريطة بالمسار وحده، الذهاب والعودة، مجموع الشهر، رسم كل مرة (الذهاب أزرق فاتح والعودة أزرق الالتزامات)، وسجل المرات مع استبعاد أو حذف.</li>
+    <li><b>تعديل المشوار:</b> لو اخترت مكان غلط، تفتح المشوار وتغيّر مكان المحطة أو قراءتها، وكل جزء ينتقل لسجل مساره الصح تلقائيًا. إضافة محطة نسيتها، أو حذف محطة، أو حذف المشوار كامل مع تراجع.</li>
     <li><b>البيانات القديمة تتوزّع:</b> اليوم المفصّل ينقسم ذهاب وعودة، والسريع «ذهاب وعودة»، والمشاوير العادية بمساراتها.</li>
   </ul>
 </div>
@@ -374,9 +387,10 @@ function sectionView(){
 }
 function journeyRow(date, stops, legs){
   const t = legs.reduce((s,x)=>s+x,0);
-  return `<div class="row"><div class="ico soft-v">${ic('route',18,1.8)}</div>
+  let k = 45248; const kms = [k, ...legs.map(l => (k += l))];
+  return `<button class="row press" onclick='openEdit(${JSON.stringify(stops)}, ${JSON.stringify(kms)}, "${date}")'><div class="ico soft-v">${ic('route',18,1.8)}</div>
     <div class="t"><b style="font-size:13px">${stops.map(s=>P(s).name).join(' ← ')}</b><small class="num">${date} · ${legs.length} ${legs.length>2?'أجزاء':'جزأين'} · ${t} كم</small></div>
-    <div class="e"><div class="a">${money(t*PER_KM)}</div></div></div>`;
+    <div class="e"><div class="a">${money(t*PER_KM)}</div><div class="l" style="display:flex;align-items:center;gap:3px;justify-content:flex-end">${ic('edit',11)} تعديل</div></div></button>`;
 }
 
 function activeCard(){
@@ -449,11 +463,12 @@ function routeView(){
   </div>
   <div class="sec"><b>السجل</b><small class="num">${entries.length} مرة</small></div>
   <div class="card rise" style="--i:5">
-    ${shown.map(e => `<div class="row"><span class="dir">${e.dir==='rt'?ic('swap',11):e.dir==='go'?ic('chevL',11,2.6):ic('back',11,2.6)}</span>
+    ${shown.map((e, i) => `<div><button class="row press" onclick="S.openRow=S.openRow===${i}?null:${i};render()"><span class="dir">${e.dir==='rt'?ic('swap',11):e.dir==='go'?ic('chevL',11,2.6):ic('back',11,2.6)}</span>
       <div class="t"><b style="font-size:13px">${e.dir==='go'?`${A.name} ← ${B.name}`:e.dir==='back'?`${B.name} ← ${A.name}`:'ذهاب وعودة (سريع)'}</b><small class="num">${e.d} نوفمبر · ${e.k} كم</small></div>
-      <div class="e"><div class="a">${money(e.k*PER_KM)}</div><div class="l">${(e.k/11.8).toFixed(1)} لتر</div></div></div>`).join('')}
+      <div class="e"><div class="a">${money(e.k*PER_KM)}</div><div class="l">${(e.k/11.8).toFixed(1)} لتر</div></div></button>
+      ${S.openRow===i?`<div class="acts"><button class="press">استبعاد</button><button class="press" onclick='openEdit(${JSON.stringify(e.dir==="back"?[r.a,r.b,r.a]:[r.a,r.b,r.a])}, [45248, 45265, 45283], "${e.d} نوفمبر")'>تعديل المشوار</button><button class="red press">حذف</button></div>`:''}</div>`).join('')}
   </div>
-  <div class="hint rise" style="--i:6"><div class="ico sm soft-n">${ic('info',16)}</div><div style="flex:1">اضغط أي مرة: <b>استبعاد من المتوسط</b> أو حذف مع تراجع.</div></div>`;
+  <div class="hint rise" style="--i:6"><div class="ico sm soft-n">${ic('info',16)}</div><div style="flex:1">اضغط أي مرة: <b>تعديل المشوار</b> (لو اخترت مكان غلط)، استبعاد من المتوسط، أو حذف مع تراجع.</div></div>`;
 }
 
 /* ---------- الأوراق ---------- */
@@ -513,6 +528,36 @@ function workSheet(){
     <button class="btn primary press" style="margin-top:14px" onclick="closeSheet()">${ic('check',16,2.6)} حفظ</button>`;
 }
 
+function editSheet(){
+  const e = S.edit, st = e.stops, sel = e.sel;
+  const legs = []; let bad = -1;
+  for (let i = 1; i < st.length; i++){ const k = st[i].km - st[i-1].km; if (k < 0 && bad < 0) bad = i; legs.push({ a:st[i-1].id, b:st[i].id, k, i }) }
+  const key = (a,b) => [a,b].sort().join('|');
+  const origKeys = []; for (let i = 1; i < e.orig.length; i++) origKeys.push(key(e.orig[i-1].id, e.orig[i].id));
+  return `<h3>تعديل المشوار</h3><div class="lead">${e.date} · اضغط محطة وغيّر مكانها أو قراءتها</div>
+    <div class="card" style="margin-top:12px;padding:6px">
+      ${st.map((s,i)=>`<div class="stoprow ${i===sel?'on':''}" onclick="S.edit.sel=${i};S.pad=String(S.edit.stops[${i}].km);renderSheet()" style="cursor:pointer">
+        <span class="n">${i+1}</span><span class="pl2">${ic(P(s.id).ic,15)}${P(s.id).name}${s.id!==(e.orig[i]||{}).id?'<span class="moved">تغيّر</span>':''}</span>
+        <span class="km ${bad===i?'err':''}">${s.km.toLocaleString('en-US')}</span>
+        ${i>0&&i<st.length-1?`<button class="rm press" onclick="event.stopPropagation();rmStop(${i})">${ic('minus',13,2.6)}</button>`:'<span style="width:26px"></span>'}</div>`).join('')}
+      <button class="stoprow press" onclick="addStop()" style="color:var(--text-2)"><span class="n">${ic('plus',12,2.6)}</span><span class="pl2" style="font-weight:500">إضافة محطة نسيتها</span></button>
+    </div>
+    <div style="font-size:11.5px;color:var(--text-3);margin:12px 2px 0">مكان المحطة ${sel+1}</div>
+    <div class="pickrow" style="margin-top:6px">${PLACES.map(p=>`<button class="press ${st[sel].id===p.id?'on':''}" onclick="S.edit.stops[S.edit.sel].id='${p.id}';renderSheet()">${ic(p.ic,14)}${p.name}</button>`).join('')}</div>
+    <div style="margin-top:10px">${mapSVG({ path:st.map(s=>s.id), numbered:true })}</div>
+    <div style="font-size:11.5px;color:var(--text-3);margin:12px 2px 6px">بعد الحفظ</div>
+    <div class="card">${legs.map(l=>`<div class="row">${pairIco(l.a,l.b)}<div class="t"><b style="font-size:13px">${P(l.a).name} ← ${P(l.b).name}${origKeys[l.i-1]!==key(l.a,l.b)?' <span class="moved">ينتقل</span>':''}</b><small class="num ${l.k<0?'err':''}">${l.k<0?'القراءة أقل من اللي قبلها':`${l.k} كم · سجل «${P(l.a).name} ↔ ${P(l.b).name}»`}</small></div><div class="e"><div class="a">${l.k>=0?money(l.k*PER_KM):'—'}</div></div></div>`).join('')}</div>
+    <div class="readout" style="margin-top:12px"><div class="lbl">قراءة المحطة ${sel+1}</div><div class="val"><b>${Number(S.pad||0).toLocaleString('en-US')}</b><span>كم</span></div></div>
+    ${padHtml('حفظ', bad >= 0)}
+    <button class="btn press" style="margin-top:10px;height:44px;background:color-mix(in srgb,var(--expense) 14%,transparent);color:var(--expense);font-size:13px" onclick="closeSheet()">حذف المشوار كامل</button>`;
+}
+function openEdit(ids, kms, date){
+  const stops = ids.map((id,i)=>({ id, km:kms[i] }));
+  S.edit = { stops, orig: stops.map(s=>({...s})), sel: 1, date }; S.pad = String(stops[1].km); S.sheet = 'edit'; renderSheet();
+}
+function rmStop(i){ S.edit.stops.splice(i,1); S.edit.orig.splice(i,1); S.edit.sel = Math.min(S.edit.sel, S.edit.stops.length-1); S.pad = String(S.edit.stops[S.edit.sel].km); renderSheet() }
+function addStop(){ const st = S.edit.stops, i = st.length-1; const km = Math.round((st[i-1].km + st[i].km)/2); st.splice(i,0,{ id:'mall', km }); S.edit.orig.splice(i,0,{ id:null }); S.edit.sel = i; S.pad = String(km); renderSheet() }
+
 /* ---------- التفاعل ---------- */
 function go(v){ S.view = v; S.sheet = null; render(true) }
 function openRoute(i){ S.route = i; go('route') }
@@ -520,9 +565,10 @@ function openStart(){ S.pick = 'home'; S.pad = '45248'; S.sheet = 'start'; rende
 function openArrive(){ const a = S.active; S.pick = null; S.pad = String(a.stops[a.stops.length-1].km); S.sheet = 'arrive'; renderSheet() }
 function pickPlace(id){ S.pick = id; renderSheet() }
 function closeSheet(){ S.sheet = null; render() }
-function key(k){ if (k==='del') S.pad = S.pad.slice(0,-1); else if (k==='clr') S.pad = ''; else if (S.pad.length<7) S.pad += k; renderSheet() }
+function key(k){ if (k==='del') S.pad = S.pad.slice(0,-1); else if (k==='clr') S.pad = ''; else if (S.pad.length<7) S.pad += k; if (S.sheet==='edit') S.edit.stops[S.edit.sel].km = Number(S.pad||0); renderSheet() }
 function submit(){
   const v = Number(S.pad);
+  if (S.sheet === 'edit'){ S.sheet = null; render(); return }
   if (S.sheet === 'start'){ S.active = { mode:S.mode, stops:[{ id:S.pick, km:v }] }; S.sheet = null; S.view = 'section'; render(true); return }
   if (S.sheet === 'arrive'){
     const a = S.active, to = a.mode === 'quick' ? a.stops[0].id : S.pick;
@@ -536,7 +582,7 @@ function finish(){ S.last = S.active; S.active = null; S.sheet = 'done'; render(
 function renderSheet(){
   const host = document.getElementById('sheetHost');
   if (!S.sheet){ host.innerHTML = ''; host.dataset.k = ''; panel(); return }
-  const body = { start:startSheet, arrive:arriveSheet, done:doneSheet, work:workSheet }[S.sheet]();
+  const body = { start:startSheet, arrive:arriveSheet, done:doneSheet, work:workSheet, edit:editSheet }[S.sheet]();
   const ex = host.querySelector('.sheet');
   if (ex && host.dataset.k === S.sheet){ const st = ex.scrollTop; ex.innerHTML = `<div class="handle"></div>${body}`; ex.scrollTop = st }
   else { host.innerHTML = `<div class="sheet-wrap"><div class="scrim" onclick="closeSheet()"></div><div class="sheet"><div class="handle"></div>${body}</div></div>`; host.dataset.k = S.sheet }
@@ -551,7 +597,7 @@ function render(reset){
 }
 
 /* ---------- لوحة المعاينة ---------- */
-const VIEWS = [['section','القسم'],['routes','مساراتي'],['route','سجل مسار'],['start','بدء مشوار'],['active','مشوار جاري'],['arrive','وصلت'],['done','النتيجة'],['work','مكان عمل']];
+const VIEWS = [['section','القسم'],['routes','مساراتي'],['route','سجل مسار'],['start','بدء مشوار'],['active','مشوار جاري'],['arrive','وصلت'],['done','النتيجة'],['work','مكان عمل'],['edit','تعديل مشوار']];
 const DESC = {
   section:'القسم: الخريطة، زر «بدء مشوار»، <b>بطاقة لكل مكان عمل</b> (العمل والمكتب) بتكلفة اليوم والشهر، أعلى 3 مسارات تكلفة هالشهر، وآخر المشاوير بمحطاتها.',
   routes:'<b>مساراتي:</b> كل مسار بين مكانين بسجل واحد للاتجاهين، مرتبة بالأعلى تكلفة، مع نصيب كل مسار وفترة (هالشهر، الشهر الماضي، الكل).',
@@ -560,6 +606,7 @@ const DESC = {
   active:'المشوار الجاري: المحطات مرقّمة على الخريطة، وتحت كل جزء تكلفته واسم مساره. «وصلت» للمحطة الجاية، و«إنهاء» لما تخلص.',
   arrive:'وصلت: اختر المكان (الخريطة أو الشريط)، يترسم الجزء الجاي متقطع، وتطلع المسافة والتكلفة مباشرة.',
   done:'النتيجة: مجموع المشوار، وكل جزء وين انحفظ (بسجل أي مسار).',
+  edit:'<b>تعديل المشوار</b> (لو اخترت مكان غلط): اضغط المحطة وغيّر مكانها من الشريط أو قراءتها من اللوحة. تحت «بعد الحفظ» تشوف كل جزء وين بينتقل (شارة «ينتقل»). تقدر تضيف محطة نسيتها أو تحذف محطة. يفتح من «آخر المشاوير» أو من سجل أي مسار.',
   work:'تعديل المكان: مفتاح <b>«مكان عمل»</b> وأيام الدوام فيه بالأسبوع. أكثر من مكان عمل مسموح.',
 };
 function preview(v){
@@ -572,9 +619,10 @@ function preview(v){
   if (v === 'arrive'){ openArrive(); S.pick = 'mall'; S.pad = '45271'; renderSheet() }
   if (v === 'done'){ S.last = { stops:[{id:'home',km:45248},{id:'work',km:45265},{id:'mall',km:45271},{id:'home',km:45282}] }; S.sheet = 'done'; renderSheet() }
   if (v === 'work'){ S.sheet = 'work'; renderSheet() }
+  if (v === 'edit'){ openEdit(['home','work','home'], [45248,45260,45273], 'اليوم'); S.edit.stops[1].id = 'office'; renderSheet() }
 }
 function cur(){
-  if (S.sheet) return { start:'start', arrive:'arrive', done:'done', work:'work' }[S.sheet];
+  if (S.sheet) return { start:'start', arrive:'arrive', done:'done', work:'work', edit:'edit' }[S.sheet];
   if (S.view !== 'section') return S.view;
   return S.active ? 'active' : 'section';
 }
