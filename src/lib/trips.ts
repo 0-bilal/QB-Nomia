@@ -1,102 +1,84 @@
 /**
  * تكلفة المشاوير: المسافة من قراءات العداد، والاستهلاك من التعبئات، والزيت من
- * آخر تغيير. مشوار العمل (المنزل ← العمل ← المنزل) يتجمّع ويؤخذ متوسطه، وأي
- * مشوار بين مكانين ثانيين له متوسطه الخاص. المشاوير للتقدير فقط وما تُسجَّل مصروف.
+ * آخر تغيير. المشوار محطات، وكل محطتين متتاليتين جزء ينحسب بسجل المسار بين
+ * مكانيه — المسار = مكانين (الاتجاهين بسجل واحد، وداخله الذهاب والعودة كل واحد
+ * بمتوسطه). المشاوير للتقدير فقط وما تُسجَّل مصروف.
  */
-import type { ActiveTrip, FuelLog, OilChangeLog, TripKind, TripLog, TripMode, TripPlace, TripPlaceIcon, TripSettings } from '../types'
+import type { ActiveJourney, FuelLog, JourneyMode, LegacyActiveTrip, LegacyTripLog, OilChangeLog, TripJourney, TripPlace, TripPlaceIcon, TripSettings, TripStop } from '../types'
 import { computeFuelStats } from './fuelConsumption'
 
 export const HOME_PLACE_ID = 'home'
 export const WORK_PLACE_ID = 'work'
+export const DEFAULT_WORK_DAYS = 5
 
 export const DEFAULT_TRIP_PLACES: TripPlace[] = [
   { id: HOME_PLACE_ID, name: 'المنزل', icon: 'home', x: 64, y: 146 },
-  { id: WORK_PLACE_ID, name: 'العمل', icon: 'work', x: 282, y: 56 },
+  { id: WORK_PLACE_ID, name: 'العمل', icon: 'work', x: 282, y: 56, isWork: true, workDays: DEFAULT_WORK_DAYS },
 ]
 
-export const DEFAULT_TRIP_SETTINGS: TripSettings = { workDaysPerWeek: 5, defaultMode: 'detailed', calibrationAfterKm: null }
+export const DEFAULT_TRIP_SETTINGS: TripSettings = { defaultMode: 'stops', calibrationAfterKm: null }
 
-export const PLACE_ICONS: TripPlaceIcon[] = ['gym', 'people', 'cart', 'star', 'pin']
+export const PLACE_ICONS: TripPlaceIcon[] = ['work', 'gym', 'people', 'cart', 'star', 'pin']
 
-/** المنزل والعمل موجودين دائمًا (حتى لو النسخة الاحتياطية أقدم من الميزة). */
-export function ensureDefaultPlaces(places: TripPlace[]): TripPlace[] {
-  const missing = DEFAULT_TRIP_PLACES.filter((d) => !places.some((p) => p.id === d.id))
-  return missing.length ? [...missing, ...places] : places
+/**
+ * المنزل والعمل موجودين دائمًا (حتى لو النسخة الاحتياطية أقدم من الميزة)، و«العمل»
+ * من قبل 6.0.0 يصير مكان عمل بأيام الدوام اللي كانت بالإعدادات.
+ */
+export function ensureDefaultPlaces(places: TripPlace[], legacyWorkDays?: number): TripPlace[] {
+  const missing = DEFAULT_TRIP_PLACES.filter((d) => !places.some((p) => p.id === d.id)).map((d) => (d.id === WORK_PLACE_ID && legacyWorkDays ? { ...d, workDays: legacyWorkDays } : d))
+  const all = missing.length ? [...missing, ...places] : places
+  return all.map((p) =>
+    p.id === WORK_PLACE_ID && p.isWork === undefined ? { ...p, isWork: true, workDays: p.workDays ?? legacyWorkDays ?? DEFAULT_WORK_DAYS } : p,
+  )
 }
 
-export function isWorkTrip(fromId: string, toId: string): boolean {
-  return fromId === HOME_PLACE_ID && toId === WORK_PLACE_ID
+// ---------- الأجزاء والمسارات ----------
+
+export interface TripLeg {
+  journeyId: string
+  /** رقم الجزء بالمشوار (يُستخدم للاستبعاد). */
+  index: number
+  date: string
+  from: string
+  to: string
+  km: number
+  /** «سريع»: ذهاب وعودة بقراءتين، ما ينقسم. */
+  roundTrip: boolean
+  excluded: boolean
 }
 
-export function tripKindFor(fromId: string, toId: string): TripKind {
-  return isWorkTrip(fromId, toId) ? 'work' : 'once'
-}
-
-// ---------- الخطوات ----------
-
-export type TripStepKey = 'leaveHome' | 'arriveWork' | 'leaveWork' | 'arriveHome' | 'backHome' | 'start' | 'end'
-
-export interface TripStep {
-  key: TripStepKey
-  label: string
-  /** المكان اللي يخص الخطوة (لأيقونتها). */
-  placeId: string
-}
-
-export function tripSteps(trip: Pick<ActiveTrip, 'kind' | 'mode' | 'fromPlaceId' | 'toPlaceId'>, placeName: (id: string) => string): TripStep[] {
-  if (trip.kind === 'once') {
-    return [
-      { key: 'start', label: `من ${placeName(trip.fromPlaceId)}`, placeId: trip.fromPlaceId },
-      { key: 'end', label: `وصول ${placeName(trip.toPlaceId)}`, placeId: trip.toPlaceId },
-    ]
+export function legsOf(j: TripJourney): TripLeg[] {
+  const excluded = new Set(j.excludedLegs ?? [])
+  if (j.mode === 'quick') {
+    const start = j.stops[0]
+    const end = j.stops[j.stops.length - 1]
+    if (!start || !end || !j.viaPlaceId) return []
+    return [{ journeyId: j.id, index: 0, date: j.date, from: start.placeId, to: j.viaPlaceId, km: end.km - start.km, roundTrip: true, excluded: excluded.has(0) }]
   }
-  if (trip.mode === 'quick') {
-    return [
-      { key: 'leaveHome', label: 'خروج من البيت', placeId: HOME_PLACE_ID },
-      { key: 'backHome', label: 'الرجوع للبيت', placeId: HOME_PLACE_ID },
-    ]
+  const legs: TripLeg[] = []
+  for (let i = 1; i < j.stops.length; i++) {
+    legs.push({ journeyId: j.id, index: i - 1, date: j.date, from: j.stops[i - 1].placeId, to: j.stops[i].placeId, km: j.stops[i].km - j.stops[i - 1].km, roundTrip: false, excluded: excluded.has(i - 1) })
   }
-  return [
-    { key: 'leaveHome', label: 'خروج من البيت', placeId: HOME_PLACE_ID },
-    { key: 'arriveWork', label: 'وصول العمل', placeId: WORK_PLACE_ID },
-    { key: 'leaveWork', label: 'خروج من العمل', placeId: WORK_PLACE_ID },
-    { key: 'arriveHome', label: 'وصول البيت', placeId: HOME_PLACE_ID },
-  ]
+  return legs
 }
 
-export function stepCount(trip: Pick<ActiveTrip, 'kind' | 'mode'>): number {
-  return trip.kind === 'once' || trip.mode === 'quick' ? 2 : 4
-}
+export const journeyKm = (j: TripJourney) => (j.stops.length ? j.stops[j.stops.length - 1].km - j.stops[0].km : 0)
 
-/** يحوّل المشوار الجاري المكتمل (كل قراءاته) لسجل. */
-export function finishTrip(trip: ActiveTrip, id: string, date: string): TripLog {
-  const r = trip.readings
-  const log: TripLog = {
-    id,
-    date,
-    kind: trip.kind,
-    mode: trip.kind === 'work' ? trip.mode : undefined,
-    fromPlaceId: trip.fromPlaceId,
-    toPlaceId: trip.toPlaceId,
-    startKm: r[0],
-    endKm: r[r.length - 1],
-    createdAt: new Date().toISOString(),
-  }
-  if (trip.kind === 'work' && trip.mode === 'detailed' && r.length === 4) {
-    log.goKm = r[1] - r[0]
-    log.backKm = r[3] - r[2]
-  }
-  return log
-}
+/** مفتاح المسار — نفس المفتاح للاتجاهين. */
+export const routeKey = (a: string, b: string) => [a, b].sort().join('~')
 
-export const tripDistance = (log: Pick<TripLog, 'startKm' | 'endKm'>) => log.endKm - log.startKm
+/** أول محطة قراءتها أقل من اللي قبلها — -1 لو كلها سليمة. */
+export function invalidStopIndex(stops: TripStop[]): number {
+  for (let i = 1; i < stops.length; i++) if (stops[i].km < stops[i - 1].km) return i
+  return -1
+}
 
 // ---------- الإحصاءات ----------
 
 export interface DistanceStat {
   n: number
   mean: number
-  /** هامش الخطأ التقريبي للمتوسط بالكيلو — العداد بدون كسور (فرق تقريب حتى نصف كيلو بكل قراءة) + تذبذب الأيام، ويصغر مع كل يوم. */
+  /** هامش الخطأ التقريبي للمتوسط بالكيلو — العداد بدون كسور (فرق تقريب حتى نصف كيلو بكل قراءة) + تذبذب المرات، ويصغر مع كل مرة. */
   err: number
 }
 
@@ -111,36 +93,86 @@ export function distanceStat(values: number[]): DistanceStat | null {
   return { n, mean, err: Math.sqrt((variance + ROUNDING_VARIANCE) / n) }
 }
 
-export interface WorkTripStats {
-  /** أيام الدوام المحسوبة (غير المستبعدة). */
-  days: number
-  /** ذهاب + عودة باليوم. */
-  daily: DistanceStat | null
+export interface RouteStats {
+  key: string
+  /** a: المنزل لو موجود، وإلا مكان العمل، وإلا أول مكان. */
+  a: string
+  b: string
+  legs: TripLeg[]
+  /** من a إلى b. */
   go: DistanceStat | null
+  /** من b إلى a. */
   back: DistanceStat | null
+  /** «سريع» ذهاب وعودة. */
+  roundTrip: DistanceStat | null
+  /** مسافة الاتجاه الواحد التقريبية. */
+  oneWay: number
+  /** ذهاب وعودة. */
+  both: number
+  /** مسار عمل: المنزل ↔ مكان عمل. */
+  isWork: boolean
+  /** مرات المسار (أجزاء غير مستبعدة؛ «سريع» = مرتين). */
+  trips: number
+  /** مشاوير المسار (لأيام الدوام). */
+  journeys: number
 }
 
-export function workTripStats(logs: TripLog[]): WorkTripStats {
-  const work = logs.filter((l) => l.kind === 'work' && !l.excluded)
-  const detailed = work.filter((l) => l.goKm !== undefined && l.backKm !== undefined)
+function orient(a: string, b: string, places: TripPlace[]): [string, string] {
+  if (b === HOME_PLACE_ID) return [b, a]
+  if (a === HOME_PLACE_ID) return [a, b]
+  const work = (id: string) => places.find((p) => p.id === id)?.isWork
+  if (work(b) && !work(a)) return [b, a]
+  return [a, b]
+}
+
+export function routeStatsFor(a0: string, b0: string, legs: TripLeg[], places: TripPlace[]): RouteStats {
+  const [a, b] = orient(a0, b0, places)
+  const counted = legs.filter((l) => !l.excluded)
+  const go = distanceStat(counted.filter((l) => !l.roundTrip && l.from === a).map((l) => l.km))
+  const back = distanceStat(counted.filter((l) => !l.roundTrip && l.from === b).map((l) => l.km))
+  const roundTrip = distanceStat(counted.filter((l) => l.roundTrip).map((l) => l.km))
+  const oneWay = go?.mean ?? back?.mean ?? (roundTrip ? roundTrip.mean / 2 : 0)
+  const both = go && back ? go.mean + back.mean : roundTrip && !go && !back ? roundTrip.mean : oneWay * 2
+  const isWork = a === HOME_PLACE_ID && !!places.find((p) => p.id === b)?.isWork
   return {
-    days: work.length,
-    daily: distanceStat(work.map(tripDistance)),
-    go: distanceStat(detailed.map((l) => l.goKm!)),
-    back: distanceStat(detailed.map((l) => l.backKm!)),
+    key: routeKey(a, b),
+    a,
+    b,
+    legs,
+    go,
+    back,
+    roundTrip,
+    oneWay,
+    both,
+    isWork,
+    trips: counted.reduce((s, l) => s + (l.roundTrip ? 2 : 1), 0),
+    journeys: new Set(counted.map((l) => l.journeyId)).size,
   }
 }
 
-const samePair = (l: TripLog, a: string, b: string) => (l.fromPlaceId === a && l.toPlaceId === b) || (l.fromPlaceId === b && l.toPlaceId === a)
-
-/** متوسط مسافة مشوار (اتجاه واحد) بين مكانين — المنزل والعمل من أيام الدوام. */
-export function routeDistance(logs: TripLog[], a: string, b: string): DistanceStat | null {
-  if ((a === HOME_PLACE_ID && b === WORK_PLACE_ID) || (a === WORK_PLACE_ID && b === HOME_PLACE_ID)) {
-    const w = workTripStats(logs)
-    if (w.go) return w.go
-    if (w.daily) return { ...w.daily, mean: w.daily.mean / 2, err: w.daily.err / 2 }
+/** كل المسارات من المشاوير (الأجزاء بين نفس المكان ما لها مسار). */
+export function allRoutes(journeys: TripJourney[], places: TripPlace[]): RouteStats[] {
+  const groups = new Map<string, TripLeg[]>()
+  for (const j of journeys) {
+    for (const l of legsOf(j)) {
+      if (l.from === l.to) continue
+      const k = routeKey(l.from, l.to)
+      const list = groups.get(k)
+      if (list) list.push(l)
+      else groups.set(k, [l])
+    }
   }
-  return distanceStat(logs.filter((l) => l.kind === 'once' && !l.excluded && samePair(l, a, b)).map(tripDistance))
+  return [...groups.values()].map((legs) => routeStatsFor(legs[0].from, legs[0].to, legs, places))
+}
+
+export function routeBetween(journeys: TripJourney[], places: TripPlace[], a: string, b: string): RouteStats | null {
+  return allRoutes(journeys, places).find((r) => r.key === routeKey(a, b)) ?? null
+}
+
+/** كيلومترات ومرات المسار بفترة (بادئة التاريخ YYYY-MM، أو null للكل). */
+export function routePeriod(r: RouteStats, prefix: string | null): { km: number; trips: number } {
+  const legs = r.legs.filter((l) => !prefix || l.date.startsWith(prefix))
+  return { km: legs.reduce((s, l) => s + l.km, 0), trips: legs.reduce((s, l) => s + (l.roundTrip ? 2 : 1), 0) }
 }
 
 export type TripAccuracy = 'low' | 'mid' | 'high'
@@ -154,14 +186,69 @@ export function tripAccuracy(days: number, calibrated: boolean): TripAccuracy {
   return 'low'
 }
 
-/** يوم أطول (أو أقصر) بوضوح من المتوسط — غالبًا فيه لفّة إضافية، فنقترح استبعاده. */
-export function isOutlierDay(totalKm: number, daily: DistanceStat | null): boolean {
-  if (!daily || daily.n < 3) return false
-  return Math.abs(totalKm - daily.mean) > Math.max(3, daily.mean * 0.1)
-}
-
 export function monthlyFromDaily(daily: number, workDaysPerWeek: number): number {
   return (daily * workDaysPerWeek * 52) / 12
+}
+
+// ---------- المشوار الجاري ----------
+
+export function finishJourney(active: ActiveJourney, id: string, date: string): TripJourney {
+  return {
+    id,
+    date,
+    mode: active.mode,
+    stops: active.stops,
+    viaPlaceId: active.mode === 'quick' ? active.viaPlaceId : undefined,
+    createdAt: new Date().toISOString(),
+  }
+}
+
+// ---------- التحويل من شكل ما قبل 6.0.0 ----------
+
+/** يوم الدوام المفصّل ينقسم ذهاب وعودة، والسريع ذهاب وعودة، والمشوار العادي جزء واحد. */
+export function migrateLegacyLogs(logs: LegacyTripLog[]): TripJourney[] {
+  return logs.map((l) => {
+    const base = { id: l.id, date: l.date, createdAt: l.createdAt, excludedLegs: undefined as number[] | undefined }
+    if (l.kind === 'work' && l.goKm !== undefined && l.backKm !== undefined) {
+      const arrive = l.startKm + l.goKm
+      const leave = l.endKm - l.backKm
+      const stops: TripStop[] =
+        leave > arrive
+          ? [
+              { placeId: l.fromPlaceId, km: l.startKm },
+              { placeId: l.toPlaceId, km: arrive },
+              { placeId: l.toPlaceId, km: leave },
+              { placeId: l.fromPlaceId, km: l.endKm },
+            ]
+          : [
+              { placeId: l.fromPlaceId, km: l.startKm },
+              { placeId: l.toPlaceId, km: arrive },
+              { placeId: l.fromPlaceId, km: l.endKm },
+            ]
+      return { ...base, mode: 'stops' as JourneyMode, stops, excludedLegs: l.excluded ? stops.slice(1).map((_, i) => i) : undefined }
+    }
+    if (l.kind === 'work') {
+      return { ...base, mode: 'quick' as JourneyMode, viaPlaceId: l.toPlaceId, stops: [{ placeId: l.fromPlaceId, km: l.startKm }, { placeId: l.fromPlaceId, km: l.endKm }], excludedLegs: l.excluded ? [0] : undefined }
+    }
+    return { ...base, mode: 'stops' as JourneyMode, stops: [{ placeId: l.fromPlaceId, km: l.startKm }, { placeId: l.toPlaceId, km: l.endKm }], excludedLegs: l.excluded ? [0] : undefined }
+  })
+}
+
+export function isLegacyActive(v: unknown): v is LegacyActiveTrip {
+  return !!v && typeof v === 'object' && Array.isArray((v as LegacyActiveTrip).readings)
+}
+
+export function migrateLegacyActive(a: LegacyActiveTrip): ActiveJourney {
+  if (a.kind === 'work' && a.mode === 'quick') return { mode: 'quick', viaPlaceId: a.toPlaceId, startedAt: a.startedAt, stops: [{ placeId: a.fromPlaceId, km: a.readings[0] }] }
+  const places = a.kind === 'work' ? [a.fromPlaceId, a.toPlaceId, a.toPlaceId, a.fromPlaceId] : [a.fromPlaceId, a.toPlaceId]
+  const stops: TripStop[] = []
+  a.readings.forEach((km, i) => {
+    const placeId = places[i] ?? a.fromPlaceId
+    // «خروج من العمل» بنفس قراءة الوصول = السيارة ما تحركت — ما يحتاج محطة.
+    if (i > 0 && placeId === stops[stops.length - 1].placeId && km === stops[stops.length - 1].km) return
+    stops.push({ placeId, km })
+  })
+  return { mode: 'stops', startedAt: a.startedAt, stops }
 }
 
 // ---------- المعايرة بالخزان ----------
@@ -200,7 +287,7 @@ export interface TripRates {
   pricePerLiter: number | null
   /** معدل كل المشاوير من التعبئات. */
   generalKmPerLiter: number | null
-  /** معدل مشوار العمل لو المعايرة مكتملة. */
+  /** معدل مشاوير العمل لو المعايرة مكتملة. */
   workKmPerLiter: number | null
   oilPerKm: number
   /** actual: تكلفة آخر تغيير ÷ الكيلومترات بين آخر تغييرين. interval: ÷ الفاصل. none: ما فيه تكلفة زيت مسجّلة. */
@@ -238,12 +325,10 @@ export interface PerKm {
   kmPerLiter: number
 }
 
-/** تكلفة الكيلو لنوع المشوار — null لو ما فيه سعر لتر أو معدل استهلاك بعد. */
-export function perKmCost(rates: TripRates, kind: TripKind): PerKm | null {
-  const kpl = (kind === 'work' && rates.workKmPerLiter) || rates.generalKmPerLiter
+/** تكلفة الكيلو — مسارات العمل تستخدم المعايرة لو مكتملة. null لو ما فيه سعر لتر أو معدل استهلاك بعد. */
+export function perKmCost(rates: TripRates, work: boolean): PerKm | null {
+  const kpl = (work && rates.workKmPerLiter) || rates.generalKmPerLiter
   if (!kpl || !rates.pricePerLiter) return null
   const fuel = rates.pricePerLiter / kpl
   return { fuel, oil: rates.oilPerKm, total: fuel + rates.oilPerKm, kmPerLiter: kpl }
 }
-
-export const isTripMode = (v: unknown): v is TripMode => v === 'quick' || v === 'detailed'

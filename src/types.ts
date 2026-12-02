@@ -63,47 +63,74 @@ export interface TripPlace {
   y: number
   /** محذوف من الخريطة لكن له مشاوير بالسجل — يبقى عشان اسمه يظهر فيها. */
   archived?: boolean
+  /** مكان عمل: له بطاقة بتكلفة يوم الدوام والشهر. */
+  isWork?: boolean
+  /** أيام الدوام فيه بالأسبوع (للتقدير الشهري). */
+  workDays?: number
 }
 
-/** سريع: قراءتان باليوم (خروج من البيت ورجوع له). مفصّل: الذهاب والعودة كل واحد لحاله (4 قراءات). */
-export type TripMode = 'quick' | 'detailed'
-/** work: يوم دوام (المنزل ← العمل ← المنزل). once: مشوار بين مكانين. */
-export type TripKind = 'work' | 'once'
+/** بمحطات: كل وصول لمكان يقفل جزء بسجل مساره. سريع: قراءتان (خروج ورجوع لنفس المكان) بسجل المسار «ذهاب وعودة». */
+export type JourneyMode = 'stops' | 'quick'
 
-/** مشوار مكتمل — للتقدير فقط، ما يُسجَّل مصروف (البنزين محسوب من التعبئات). */
-export interface TripLog {
+/** محطة بالمشوار: المكان وقراءة العداد عند الوصول له (أو عند البداية). */
+export interface TripStop {
+  placeId: string
+  km: number
+}
+
+/**
+ * مشوار مكتمل — للتقدير فقط، ما يُسجَّل مصروف (البنزين محسوب من التعبئات).
+ * كل محطتين متتاليتين = جزء، والجزء ينحسب بسجل المسار بين مكانيه (lib/trips: legsOf).
+ */
+export interface TripJourney {
   id: string
   date: string
-  kind: TripKind
-  mode?: TripMode
-  fromPlaceId: string
-  toPlaceId: string
-  /** أول قراءة عداد وآخر قراءة. */
-  startKm: number
-  endKm: number
-  /** يوم دوام مفصّل: مسافة الذهاب والعودة. */
-  goKm?: number
-  backKm?: number
-  /** مستبعد من المتوسط (يوم فيه لفّة إضافية). */
-  excluded?: boolean
+  mode: JourneyMode
+  stops: TripStop[]
+  /** سريع: المكان اللي رحت له ورجعت (البداية والنهاية نفس المكان). */
+  viaPlaceId?: string
+  /** أرقام الأجزاء المستبعدة من المتوسط (يوم فيه لفّة إضافية). */
+  excludedLegs?: number[]
   createdAt?: string
 }
 
 /** مشوار جاري — يُحفظ على الجهاز فورًا، فيبقى لو انقفل التطبيق. */
-export interface ActiveTrip {
-  kind: TripKind
-  mode: TripMode
+export interface ActiveJourney {
+  mode: JourneyMode
+  viaPlaceId?: string
+  startedAt: string
+  stops: TripStop[]
+}
+
+export interface TripSettings {
+  defaultMode: JourneyMode
+  /** معايرة الاستهلاك بالخزان: تبدأ من أول تعبئة كاملة عدادها أكبر من هذا الرقم — null = غير مفعّلة. */
+  calibrationAfterKm?: number | null
+}
+
+/** شكل المشاوير قبل 6.0.0 — للتحويل فقط (نسخ احتياطية قديمة وبيانات الجهاز). */
+export interface LegacyTripLog {
+  id: string
+  date: string
+  kind: 'work' | 'once'
+  mode?: 'quick' | 'detailed'
+  fromPlaceId: string
+  toPlaceId: string
+  startKm: number
+  endKm: number
+  goKm?: number
+  backKm?: number
+  excluded?: boolean
+  createdAt?: string
+}
+
+export interface LegacyActiveTrip {
+  kind: 'work' | 'once'
+  mode: 'quick' | 'detailed'
   fromPlaceId: string
   toPlaceId: string
   startedAt: string
   readings: number[]
-}
-
-export interface TripSettings {
-  workDaysPerWeek: number
-  defaultMode: TripMode
-  /** معايرة الاستهلاك بالخزان: تبدأ من أول تعبئة كاملة عدادها أكبر من هذا الرقم — null = غير مفعّلة. */
-  calibrationAfterKm?: number | null
 }
 
 /** سلفة راتب — مبلغ يُستلم مقدَّمًا (يُسجَّل كدخل بحسابه فورًا) ويُخصم تلقائيًا من أول حركة دخل "راتب" تُسجَّل بعدها. */

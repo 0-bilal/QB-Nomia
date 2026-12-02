@@ -1,154 +1,157 @@
 import { describe, expect, it } from 'vitest'
 import {
+  allRoutes,
   calibrationStartKm,
   calibrationState,
   distanceStat,
   ensureDefaultPlaces,
-  finishTrip,
-  isOutlierDay,
+  finishJourney,
+  invalidStopIndex,
+  legsOf,
+  migrateLegacyActive,
+  migrateLegacyLogs,
   monthlyFromDaily,
   perKmCost,
-  routeDistance,
+  routeBetween,
+  routePeriod,
   tripAccuracy,
-  tripKindFor,
   tripRates,
-  tripSteps,
-  workTripStats,
 } from './trips'
-import type { ActiveTrip, FuelLog, OilChangeLog, TripLog } from '../types'
+import type { FuelLog, LegacyTripLog, OilChangeLog, TripJourney, TripPlace } from '../types'
 
 const fuel = (id: string, odometerKm: number, liters: number, isFullTank: boolean, cost?: number, date = '2026-11-01'): FuelLog => ({ id, date, odometerKm, liters, isFullTank, cost })
 const oil = (id: string, odometerKm: number, cost?: number): OilChangeLog => ({ id, date: '2026-11-01', odometerKm, cost })
-const work = (id: string, total: number, extra: Partial<TripLog> = {}): TripLog => ({ id, date: '2026-11-01', kind: 'work', mode: 'quick', fromPlaceId: 'home', toPlaceId: 'work', startKm: 1000, endKm: 1000 + total, ...extra })
-const name = (id: string) => ({ home: 'المنزل', work: 'العمل', gym: 'النادي' })[id] ?? id
+const places: TripPlace[] = ensureDefaultPlaces([
+  { id: 'office', name: 'المكتب', icon: 'work', x: 0, y: 0, isWork: true, workDays: 2 },
+  { id: 'mall', name: 'السوق', icon: 'cart', x: 0, y: 0 },
+])
+const j = (id: string, stops: [string, number][], extra: Partial<TripJourney> = {}): TripJourney => ({ id, date: '2026-11-30', mode: 'stops', stops: stops.map(([placeId, km]) => ({ placeId, km })), ...extra })
 
-describe('places & kinds', () => {
-  it('always keeps home and work', () => {
+describe('places', () => {
+  it('always keeps home and work, and old «work» becomes a work place with the old work days', () => {
     expect(ensureDefaultPlaces([]).map((p) => p.id)).toEqual(['home', 'work'])
-    const custom = [{ id: 'home', name: 'بيتي', icon: 'home' as const, x: 1, y: 1 }]
-    expect(ensureDefaultPlaces(custom).map((p) => p.name)).toEqual(['العمل', 'بيتي'])
-  })
-
-  it('home → work is a work trip, anything else is a one-off', () => {
-    expect(tripKindFor('home', 'work')).toBe('work')
-    expect(tripKindFor('work', 'home')).toBe('once')
-    expect(tripKindFor('home', 'gym')).toBe('once')
+    const old = ensureDefaultPlaces([{ id: 'work', name: 'الدوام', icon: 'work', x: 1, y: 1 }], 6)
+    expect(old.find((p) => p.id === 'work')).toMatchObject({ name: 'الدوام', isWork: true, workDays: 6 })
+    expect(ensureDefaultPlaces([{ id: 'work', name: 'x', icon: 'work', x: 1, y: 1, isWork: false }]).find((p) => p.id === 'work')!.isWork).toBe(false)
   })
 })
 
-describe('steps & finishing', () => {
-  it('quick work day has two readings, detailed has four, one-off has two', () => {
-    expect(tripSteps({ kind: 'work', mode: 'quick', fromPlaceId: 'home', toPlaceId: 'work' }, name).map((s) => s.key)).toEqual(['leaveHome', 'backHome'])
-    expect(tripSteps({ kind: 'work', mode: 'detailed', fromPlaceId: 'home', toPlaceId: 'work' }, name).map((s) => s.key)).toEqual(['leaveHome', 'arriveWork', 'leaveWork', 'arriveHome'])
-    expect(tripSteps({ kind: 'once', mode: 'quick', fromPlaceId: 'home', toPlaceId: 'gym' }, name).map((s) => s.label)).toEqual(['من المنزل', 'وصول النادي'])
+describe('legs & routes', () => {
+  it('each pair of stops is a leg on its own route', () => {
+    const journey = j('a', [['home', 100], ['work', 117], ['mall', 123], ['home', 134]])
+    expect(legsOf(journey).map((l) => [l.from, l.to, l.km])).toEqual([
+      ['home', 'work', 17],
+      ['work', 'mall', 6],
+      ['mall', 'home', 11],
+    ])
+    const routes = allRoutes([journey], places)
+    expect(routes.map((r) => r.key).sort()).toEqual(['home~mall', 'home~work', 'mall~work'])
   })
 
-  it('a detailed day splits go and back (car parked at work does not count)', () => {
-    const trip: ActiveTrip = { kind: 'work', mode: 'detailed', fromPlaceId: 'home', toPlaceId: 'work', startedAt: '', readings: [45248, 45265, 45265, 45284] }
-    const log = finishTrip(trip, 'x', '2026-11-30')
-    expect(log).toMatchObject({ startKm: 45248, endKm: 45284, goKm: 17, backKm: 19, mode: 'detailed' })
+  it('both directions share one route, with go and back averaged separately', () => {
+    const r = routeBetween([j('a', [['home', 0], ['work', 17], ['home', 35]]), j('b', [['work', 100], ['home', 119]])], places, 'work', 'home')!
+    expect(r.a).toBe('home')
+    expect(r.go!.mean).toBe(17)
+    expect(r.back!.mean).toBe(18.5)
+    expect(r.both).toBe(35.5)
+    expect(r.isWork).toBe(true)
+    expect(r.journeys).toBe(2)
   })
 
-  it('a quick day has only the total', () => {
-    const log = finishTrip({ kind: 'work', mode: 'quick', fromPlaceId: 'home', toPlaceId: 'work', startedAt: '', readings: [100, 136] }, 'x', '2026-11-30')
-    expect(log.goKm).toBeUndefined()
-    expect(log.endKm - log.startKm).toBe(36)
+  it('home → work and home → office are separate routes', () => {
+    const routes = allRoutes([j('a', [['home', 0], ['work', 17]]), j('b', [['home', 0], ['office', 12]])], places)
+    expect(routes.find((r) => r.b === 'office')).toMatchObject({ isWork: true, oneWay: 12 })
+    expect(routes.find((r) => r.b === 'work')).toMatchObject({ oneWay: 17 })
+  })
+
+  it('a quick journey is one round trip on its route', () => {
+    const q: TripJourney = { id: 'q', date: '2026-11-30', mode: 'quick', viaPlaceId: 'work', stops: [{ placeId: 'home', km: 0 }, { placeId: 'home', km: 36 }] }
+    const r = routeBetween([q], places, 'home', 'work')!
+    expect(r.roundTrip!.mean).toBe(36)
+    expect(r.oneWay).toBe(18)
+    expect(r.both).toBe(36)
+    expect(r.trips).toBe(2)
+  })
+
+  it('excluded legs stay in the log but leave the averages', () => {
+    const r = routeBetween([j('a', [['home', 0], ['work', 17]]), j('b', [['home', 0], ['work', 30]], { excludedLegs: [0] })], places, 'home', 'work')!
+    expect(r.go!.mean).toBe(17)
+    expect(r.legs).toHaveLength(2)
+  })
+
+  it('period totals', () => {
+    const r = routeBetween([j('a', [['home', 0], ['work', 17]]), { ...j('b', [['home', 0], ['work', 18]]), date: '2026-10-02' }], places, 'home', 'work')!
+    expect(routePeriod(r, '2026-11')).toEqual({ km: 17, trips: 1 })
+    expect(routePeriod(r, null)).toEqual({ km: 35, trips: 2 })
+  })
+
+  it('finds a reading lower than the one before', () => {
+    expect(invalidStopIndex([{ placeId: 'home', km: 10 }, { placeId: 'work', km: 9 }])).toBe(1)
+    expect(invalidStopIndex([{ placeId: 'home', km: 10 }, { placeId: 'work', km: 10 }])).toBe(-1)
+  })
+
+  it('finishing keeps the stops, and via only for quick', () => {
+    const done = finishJourney({ mode: 'stops', viaPlaceId: 'x', startedAt: '', stops: [{ placeId: 'home', km: 1 }, { placeId: 'mall', km: 5 }] }, 'id', '2026-12-01')
+    expect(done).toMatchObject({ id: 'id', mode: 'stops', viaPlaceId: undefined, stops: [{ placeId: 'home' }, { placeId: 'mall' }] })
   })
 })
 
-describe('distance statistics', () => {
-  it('the error shrinks as days are added (integer odometer rounding)', () => {
-    const one = distanceStat([36])!
-    const many = distanceStat([36, 36, 36, 36, 36, 36, 36, 36, 36, 36])!
-    expect(one.err).toBeCloseTo(Math.sqrt(1 / 6))
-    expect(many.err).toBeLessThan(one.err / 3)
-    expect(distanceStat([])).toBeNull()
+describe('migration from before 6.0.0', () => {
+  const legacy: LegacyTripLog[] = [
+    { id: 'd', date: '2026-11-24', kind: 'work', mode: 'detailed', fromPlaceId: 'home', toPlaceId: 'work', startKm: 45000, endKm: 45035, goKm: 17, backKm: 18 },
+    { id: 'm', date: '2026-11-25', kind: 'work', mode: 'detailed', fromPlaceId: 'home', toPlaceId: 'work', startKm: 45040, endKm: 45080, goKm: 17, backKm: 18, excluded: true },
+    { id: 'q', date: '2026-11-26', kind: 'work', mode: 'quick', fromPlaceId: 'home', toPlaceId: 'work', startKm: 45080, endKm: 45116 },
+    { id: 'o', date: '2026-11-27', kind: 'once', fromPlaceId: 'home', toPlaceId: 'mall', startKm: 45120, endKm: 45131 },
+  ]
+  const out = migrateLegacyLogs(legacy)
+
+  it('a detailed day splits into go and back (and keeps a move at work as its own leg)', () => {
+    expect(out[0].stops.map((s) => [s.placeId, s.km])).toEqual([['home', 45000], ['work', 45017], ['home', 45035]])
+    expect(out[1].stops).toHaveLength(4)
+    expect(out[1].excludedLegs).toEqual([0, 1, 2])
   })
 
-  it('excluded days are left out of the work averages', () => {
-    const s = workTripStats([work('a', 36), work('b', 35), work('c', 60, { excluded: true }), work('d', 37, { mode: 'detailed', goKm: 18, backKm: 19 })])
-    expect(s.days).toBe(3)
-    expect(s.daily!.mean).toBeCloseTo(36)
-    expect(s.go!.mean).toBe(18)
-    expect(s.back!.mean).toBe(19)
+  it('quick stays a round trip and one-offs become one leg', () => {
+    expect(out[2]).toMatchObject({ mode: 'quick', viaPlaceId: 'work' })
+    expect(legsOf(out[3])).toMatchObject([{ from: 'home', to: 'mall', km: 11 }])
+    const r = routeBetween(out, places, 'home', 'work')!
+    expect(r.go!.mean).toBe(17)
+    expect(r.roundTrip!.mean).toBe(36)
   })
 
-  it('home ↔ work distance uses go legs, or half the quick day', () => {
-    expect(routeDistance([work('a', 36)], 'home', 'work')!.mean).toBe(18)
-    expect(routeDistance([work('a', 36, { goKm: 17, backKm: 19 })], 'work', 'home')!.mean).toBe(17)
+  it('an active detailed day becomes stops (car not moved at work = no extra stop)', () => {
+    const a = migrateLegacyActive({ kind: 'work', mode: 'detailed', fromPlaceId: 'home', toPlaceId: 'work', startedAt: 's', readings: [100, 117, 117] })
+    expect(a).toMatchObject({ mode: 'stops', stops: [{ placeId: 'home', km: 100 }, { placeId: 'work', km: 117 }] })
+    expect(migrateLegacyActive({ kind: 'work', mode: 'quick', fromPlaceId: 'home', toPlaceId: 'work', startedAt: 's', readings: [100] })).toMatchObject({ mode: 'quick', viaPlaceId: 'work' })
+  })
+})
+
+describe('stats, calibration & rates', () => {
+  it('distance error shrinks with more trips', () => {
+    expect(distanceStat([36])!.err).toBeCloseTo(Math.sqrt(1 / 6))
+    expect(distanceStat(Array(10).fill(36))!.err).toBeLessThan(0.15)
   })
 
-  it('one-off routes average both directions between the same places', () => {
-    const logs: TripLog[] = [
-      { id: '1', date: '', kind: 'once', fromPlaceId: 'home', toPlaceId: 'gym', startKm: 0, endKm: 8 },
-      { id: '2', date: '', kind: 'once', fromPlaceId: 'gym', toPlaceId: 'home', startKm: 8, endKm: 18 },
-    ]
-    expect(routeDistance(logs, 'home', 'gym')!.mean).toBe(9)
-    expect(routeDistance(logs, 'home', 'work')).toBeNull()
-  })
-
-  it('accuracy levels', () => {
+  it('accuracy and monthly estimate', () => {
     expect(tripAccuracy(2, false)).toBe('low')
-    expect(tripAccuracy(5, false)).toBe('mid')
     expect(tripAccuracy(12, false)).toBe('mid')
     expect(tripAccuracy(12, true)).toBe('high')
-  })
-
-  it('suggests excluding a clearly longer day only after 3 days', () => {
-    const daily = distanceStat([36, 35, 36])
-    expect(isOutlierDay(42, daily)).toBe(true)
-    expect(isOutlierDay(37, daily)).toBe(false)
-    expect(isOutlierDay(60, distanceStat([36, 36]))).toBe(false)
-  })
-
-  it('monthly estimate from work days per week', () => {
     expect(monthlyFromDaily(12, 5)).toBeCloseTo(260)
   })
-})
 
-describe('calibration', () => {
-  it('waits for a full fill, runs until the next, then gives km per liter', () => {
+  it('calibration from full fill to full fill', () => {
     const before = [fuel('a', 1000, 40, true)]
     const start = calibrationStartKm(before)
-    expect(start).toBe(1000)
-    expect(calibrationState(before, null).status).toBe('off')
     expect(calibrationState(before, start).status).toBe('waiting')
-    const running = [...before, fuel('b', 1100, 10, true, undefined, '2026-11-14')]
-    expect(calibrationState(running, start)).toMatchObject({ status: 'running', fromKm: 1100 })
-    const done = [...running, fuel('c', 1300, 8, false), fuel('d', 1512, 30, true, undefined, '2026-11-26')]
-    expect(calibrationState(done, start)).toMatchObject({ status: 'done', km: 412, liters: 38, fromDate: '2026-11-14', toDate: '2026-11-26' })
+    const done = [...before, fuel('b', 1100, 10, true, undefined, '2026-11-14'), fuel('c', 1300, 8, false), fuel('d', 1512, 30, true, undefined, '2026-11-26')]
+    expect(calibrationState(done, start)).toMatchObject({ status: 'done', km: 412, liters: 38 })
   })
-})
 
-describe('rates', () => {
-  const fills = [fuel('a', 1000, 40, true, 80), fuel('b', 1472, 40, true, 87.2)]
-
-  it('fuel per km = last price / km per liter, oil per km from the last two changes', () => {
-    const rates = tripRates(fills, [oil('o1', 0, 150), oil('o2', 5000, 180)], 5000)
-    expect(rates.pricePerLiter).toBeCloseTo(2.18)
-    expect(rates.generalKmPerLiter).toBeCloseTo(11.8)
-    expect(rates.oilSource).toBe('actual')
-    expect(rates.oilPerKm).toBeCloseTo(0.036)
-    const pk = perKmCost(rates, 'work')!
+  it('cost per km from last price, consumption and oil', () => {
+    const rates = tripRates([fuel('a', 1000, 40, true, 80), fuel('b', 1472, 40, true, 87.2)], [oil('o1', 0, 150), oil('o2', 5000, 180)], 5000)
+    const pk = perKmCost(rates, true)!
     expect(pk.fuel).toBeCloseTo(2.18 / 11.8)
-    expect(pk.total).toBeCloseTo(2.18 / 11.8 + 0.036)
-  })
-
-  it('falls back to the oil interval with one change, and to zero with no cost', () => {
-    expect(tripRates(fills, [oil('o', 5000, 200)], 4000).oilPerKm).toBe(0.05)
-    expect(tripRates(fills, [oil('o', 5000)], 4000)).toMatchObject({ oilPerKm: 0, oilSource: 'none' })
-  })
-
-  it('work trips use the calibrated rate when done', () => {
-    const logs = [...fills, fuel('c', 1600, 20, true, 43.6), fuel('d', 1709, 10, true, 21.8)]
-    const rates = tripRates(logs, [], 5000, 1500)
-    expect(rates.workKmPerLiter).toBeCloseTo(10.9)
-    expect(perKmCost(rates, 'work')!.kmPerLiter).toBeCloseTo(10.9)
-    expect(perKmCost(rates, 'once')!.kmPerLiter).toBe(rates.generalKmPerLiter)
-  })
-
-  it('no cost without a price or a consumption rate', () => {
-    expect(perKmCost(tripRates([fuel('a', 1000, 40, true, 80)], [], 5000), 'work')).toBeNull()
-    expect(perKmCost(tripRates([fuel('a', 1000, 40, true), fuel('b', 1400, 40, true)], [], 5000), 'work')).toBeNull()
+    expect(pk.oil).toBeCloseTo(0.036)
+    expect(perKmCost(tripRates([fuel('a', 1000, 40, true, 80)], [], 5000), true)).toBeNull()
   })
 })

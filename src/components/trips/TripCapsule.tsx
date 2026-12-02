@@ -1,11 +1,11 @@
-import { tripSteps } from '../../lib/trips'
-import type { ActiveTrip } from '../../types'
+import type { ActiveJourney } from '../../types'
 import { useTripData, VEHICLE } from './useTripData'
 
-/** كبسولة «مشوار جاري» في رأس صيانة السيارة: الخطوة التالية وزر «سجّل» مباشرة. */
-export function TripCapsule({ trip, onRecord }: { trip: ActiveTrip; onRecord: () => void }) {
+/** كبسولة «مشوار جاري» في رأس صيانة السيارة: من وين، وزر «وصلت» مباشرة. */
+export function TripCapsule({ journey, onArrive }: { journey: ActiveJourney; onArrive: () => void }) {
   const { placeName } = useTripData()
-  const step = tripSteps(trip, placeName)[trip.readings.length]
+  const last = journey.stops[journey.stops.length - 1]
+  const meta = journey.mode === 'quick' ? `${placeName(journey.viaPlaceId ?? '')} ↔` : `من ${placeName(last.placeId)}`
   return (
     <div
       className="relative flex h-10 max-w-full items-center gap-2 whitespace-nowrap rounded-full border pe-1 ps-3.5 text-[12.5px] font-semibold"
@@ -32,9 +32,9 @@ export function TripCapsule({ trip, onRecord }: { trip: ActiveTrip; onRecord: ()
       <span className="qb-trip-pulse h-2 w-2 flex-none rounded-full" style={{ background: VEHICLE }} />
       <span className="flex-none">مشوار جاري</span>
       <span className="h-3.5 w-px flex-none bg-[var(--color-border-strong)]" />
-      <span className="min-w-0 truncate font-medium text-[var(--color-text-2)]">{step?.label}</span>
-      <button type="button" onClick={onRecord} className="qb-press inline-flex h-[30px] flex-none items-center rounded-full px-3 text-[12px] font-bold text-[#0a0a0c]" style={{ background: VEHICLE }}>
-        سجّل
+      <span className="min-w-0 truncate font-medium text-[var(--color-text-2)]">{meta}</span>
+      <button type="button" onClick={onArrive} className="qb-press inline-flex h-[30px] flex-none items-center rounded-full px-3 text-[12px] font-bold text-[#0a0a0c]" style={{ background: VEHICLE }}>
+        {journey.mode === 'quick' ? 'رجعت' : 'وصلت'}
       </button>
     </div>
   )

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { TripPlaceIcon } from '../../types'
 
 /** مسارات أيقونات خطية (viewBox 24) — تُستخدم داخل الخريطة (svg متداخل) وخارجها. */
-export const TRIP_ICON_PATHS: Record<TripPlaceIcon | 'route' | 'play' | 'chevL' | 'check' | 'info' | 'target' | 'fuel' | 'oil' | 'plus' | 'minus' | 'cal' | 'x', ReactNode> = {
+export const TRIP_ICON_PATHS: Record<TripPlaceIcon | 'route' | 'play' | 'chevL' | 'chevR' | 'check' | 'info' | 'target' | 'fuel' | 'oil' | 'plus' | 'minus' | 'cal' | 'x', ReactNode> = {
   home: (
     <>
       <path d="M4 11 12 4l8 7" />
@@ -48,6 +48,7 @@ export const TRIP_ICON_PATHS: Record<TripPlaceIcon | 'route' | 'play' | 'chevL' 
   ),
   play: <path d="M8 5.5v13l10-6.5-10-6.5Z" />,
   chevL: <path d="M15 6l-6 6 6 6" />,
+  chevR: <path d="M9 6l6 6-6 6" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   info: (
     <>

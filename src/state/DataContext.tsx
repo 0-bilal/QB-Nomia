@@ -13,7 +13,7 @@ import { reconcileDiff } from '../lib/reconcile'
 import { monthLedger, type MonthLedger } from '../lib/monthLedger'
 import { BUSINESS_NAME, BUSINESS_SOURCE_ID, clientSchedule, daysBetween, daysWord } from '../lib/business'
 import { findLogTransaction } from '../lib/vehicleLog'
-import { DEFAULT_TRIP_SETTINGS, ensureDefaultPlaces, finishTrip, HOME_PLACE_ID, stepCount, tripKindFor, WORK_PLACE_ID } from '../lib/trips'
+import { DEFAULT_TRIP_SETTINGS, DEFAULT_WORK_DAYS, ensureDefaultPlaces, finishJourney, HOME_PLACE_ID, isLegacyActive, migrateLegacyActive, migrateLegacyLogs, WORK_PLACE_ID } from '../lib/trips'
 import type {
   Account,
   BillingCycle,
@@ -44,9 +44,11 @@ import type {
   BusinessClient,
   BusinessClientKind,
   BusinessClientStatus,
-  ActiveTrip,
-  TripLog,
-  TripMode,
+  ActiveJourney,
+  JourneyMode,
+  LegacyTripLog,
+  TripJourney,
+  TripStop,
   TripPlace,
   TripPlaceIcon,
   TripSettings,
@@ -81,7 +83,9 @@ const CONTRIBUTIONS_KEY = 'qbnomia.contributions'
 const RECONCILIATIONS_KEY = 'qbnomia.reconciliations'
 const BUSINESS_CLIENTS_KEY = 'qbnomia.businessClients'
 const TRIP_PLACES_KEY = 'qbnomia.trips.places'
-const TRIP_LOGS_KEY = 'qbnomia.trips.logs'
+/** شكل ما قبل 6.0.0 — يُقرأ مرة للتحويل ثم يُمسح. */
+const LEGACY_TRIP_LOGS_KEY = 'qbnomia.trips.logs'
+const TRIP_JOURNEYS_KEY = 'qbnomia.trips.journeys'
 const TRIP_SETTINGS_KEY = 'qbnomia.trips.settings'
 /** المشوار الجاري — على هذا الجهاز فقط (ما يدخل النسخة الاحتياطية)، ويبقى لو انقفل التطبيق. */
 const ACTIVE_TRIP_KEY = 'qbnomia.trips.active'
@@ -427,23 +431,28 @@ interface DataContextValue {
   contributions: Contribution[]
   /** أماكن خريطة المشاوير — المنزل والعمل دائمًا موجودين. */
   tripPlaces: TripPlace[]
-  addTripPlace: (input: { name: string; icon: TripPlaceIcon; x: number; y: number }) => string
-  updateTripPlace: (id: string, patch: { name?: string; icon?: TripPlaceIcon; x?: number; y?: number }) => void
+  addTripPlace: (input: { name: string; icon: TripPlaceIcon; x: number; y: number; isWork?: boolean; workDays?: number }) => string
+  updateTripPlace: (id: string, patch: { name?: string; icon?: TripPlaceIcon; x?: number; y?: number; isWork?: boolean; workDays?: number }) => void
   /** يشيل المكان من الخريطة (المنزل والعمل ما ينحذفون). له مشاوير؟ يُؤرشف حتى يبقى اسمه بالسجل. يرجّع ما يلزم للتراجع. */
   deleteTripPlace: (id: string) => TripPlaceRemoval | null
   restoreTripPlace: (removal: TripPlaceRemoval) => void
-  tripLogs: TripLog[]
+  /** المشاوير المكتملة — كل محطتين متتاليتين جزء بسجل مساره (lib/trips). */
+  tripJourneys: TripJourney[]
   tripSettings: TripSettings
   updateTripSettings: (patch: Partial<TripSettings>) => void
-  activeTrip: ActiveTrip | null
+  activeJourney: ActiveJourney | null
   /** يبدأ مشوار بقراءة العداد الأولى (ويحدّث عداد السيارة). */
-  startTrip: (input: { fromPlaceId: string; toPlaceId: string; mode: TripMode; odometerKm: number }) => void
-  /** يضيف القراءة التالية — آخر قراءة تنهي المشوار وترجّع سجله. */
-  recordTripReading: (odometerKm: number) => TripLog | null
-  cancelTrip: () => void
-  setTripExcluded: (id: string, excluded: boolean) => void
-  deleteTripLog: (id: string) => TripLog | null
-  restoreTripLog: (log: TripLog) => void
+  startJourney: (input: { mode: JourneyMode; placeId: string; viaPlaceId?: string; odometerKm: number }) => void
+  /** وصول لمكان: بمحطات تُضاف محطة، وبالسريع الرجوع ينهي المشوار ويرجّع سجله. */
+  arriveAt: (placeId: string, odometerKm: number) => TripJourney | null
+  /** ينهي مشوار بمحطات (محطتين على الأقل). */
+  finishActiveJourney: () => TripJourney | null
+  cancelJourney: () => void
+  /** تعديل المشوار (لو اخترت مكان غلط): الأجزاء تنتقل لمساراتها تلقائيًا. */
+  updateJourney: (id: string, patch: { stops?: TripStop[]; viaPlaceId?: string }) => void
+  setLegExcluded: (journeyId: string, legIndex: number, excluded: boolean) => void
+  deleteJourney: (id: string) => TripJourney | null
+  restoreJourney: (journey: TripJourney) => void
   reconciliations: Reconciliation[]
   /** يعتمد مطابقة حساب ويرجّع سجلها — بدون فرق يحفظ التاريخ فقط. */
   reconcileAccount: (input: ReconcileInput) => Reconciliation | null
@@ -597,8 +606,10 @@ export interface DataSnapshot {
   contributions?: Contribution[]
   reconciliations?: Reconciliation[]
   tripPlaces?: TripPlace[]
-  tripLogs?: TripLog[]
-  tripSettings?: TripSettings
+  tripJourneys?: TripJourney[]
+  /** نسخ ما قبل 6.0.0 — تتحوّل لمشاوير عند الاستيراد. */
+  tripLogs?: LegacyTripLog[]
+  tripSettings?: TripSettings & { workDaysPerWeek?: number }
   /** الملف الشخصي (الاسم، المخاطبة، تاريخ الميلاد...) — محفوظ خارج حالة البيانات (lib/profile). */
   profile?: UserProfile | null
 }
@@ -747,10 +758,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [businessClients, setBusinessClients] = useState<BusinessClient[]>(() => loadJSON(BUSINESS_CLIENTS_KEY, []))
   const [contributions, setContributions] = useState<Contribution[]>(() => loadJSON(CONTRIBUTIONS_KEY, []))
   const [reconciliations, setReconciliations] = useState<Reconciliation[]>(() => loadJSON(RECONCILIATIONS_KEY, []))
-  const [tripPlaces, setTripPlaces] = useState<TripPlace[]>(() => ensureDefaultPlaces(loadJSON(TRIP_PLACES_KEY, [])))
-  const [tripLogs, setTripLogs] = useState<TripLog[]>(() => loadJSON(TRIP_LOGS_KEY, []))
-  const [tripSettings, setTripSettings] = useState<TripSettings>(() => ({ ...DEFAULT_TRIP_SETTINGS, ...loadJSON<Partial<TripSettings>>(TRIP_SETTINGS_KEY, {}) }))
-  const [activeTrip, setActiveTrip] = useState<ActiveTrip | null>(() => loadJSON<ActiveTrip | null>(ACTIVE_TRIP_KEY, null))
+  // ما قبل 6.0.0: أيام الدوام كانت بالإعدادات ونوع المشوار quick/detailed — تتحوّل هنا مرة وحدة.
+  const [legacyTripSettings] = useState(() => loadJSON<Partial<TripSettings> & { workDaysPerWeek?: number; defaultMode?: string }>(TRIP_SETTINGS_KEY, {}))
+  const [tripPlaces, setTripPlaces] = useState<TripPlace[]>(() => ensureDefaultPlaces(loadJSON(TRIP_PLACES_KEY, []), legacyTripSettings.workDaysPerWeek))
+  const [tripJourneys, setTripJourneys] = useState<TripJourney[]>(() => {
+    const saved = loadJSON<TripJourney[] | null>(TRIP_JOURNEYS_KEY, null)
+    if (saved) return saved
+    const migrated = migrateLegacyLogs(loadJSON<LegacyTripLog[]>(LEGACY_TRIP_LOGS_KEY, []))
+    if (migrated.length) saveJSON(TRIP_JOURNEYS_KEY, migrated)
+    return migrated
+  })
+  const [tripSettings, setTripSettings] = useState<TripSettings>(() => ({
+    calibrationAfterKm: legacyTripSettings.calibrationAfterKm ?? null,
+    defaultMode: legacyTripSettings.defaultMode === 'quick' ? 'quick' : 'stops',
+  }))
+  const [activeJourney, setActiveJourney] = useState<ActiveJourney | null>(() => {
+    const raw = loadJSON<unknown>(ACTIVE_TRIP_KEY, null)
+    return isLegacyActive(raw) ? migrateLegacyActive(raw) : (raw as ActiveJourney | null)
+  })
 
   function persistAccounts(next: Account[]) {
     setAccounts(next)
@@ -855,16 +880,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setTripPlaces(next)
     saveJSON(TRIP_PLACES_KEY, next)
   }
-  function persistTripLogs(next: TripLog[]) {
-    setTripLogs(next)
-    saveJSON(TRIP_LOGS_KEY, next)
+  function persistTripJourneys(next: TripJourney[]) {
+    setTripJourneys(next)
+    saveJSON(TRIP_JOURNEYS_KEY, next)
+    localStorage.removeItem(LEGACY_TRIP_LOGS_KEY)
   }
   function persistTripSettings(next: TripSettings) {
     setTripSettings(next)
     saveJSON(TRIP_SETTINGS_KEY, next)
   }
-  function persistActiveTrip(next: ActiveTrip | null) {
-    setActiveTrip(next)
+  function persistActiveJourney(next: ActiveJourney | null) {
+    setActiveJourney(next)
     if (next) saveJSON(ACTIVE_TRIP_KEY, next)
     else localStorage.removeItem(ACTIVE_TRIP_KEY)
   }
@@ -911,11 +937,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       contributions,
       reconciliations,
       tripPlaces,
-      tripLogs,
+      tripJourneys,
       tripSettings,
     }))
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, people, loanTransactions, categories, incomeSources, transactions, subscriptions, commitments, recurringTransactions, monthlyBudgetLimit, zakatPayments, vehicleOdometerKm, vehicleOilIntervalKm, vehicleOilBaselineKm, oilChanges, fuelTankCapacityL, fuelLogs, salaryAdvances, salaryViolations, storeDebts, storeDebtPayments, businessClients, contributions, reconciliations, tripPlaces, tripLogs, tripSettings])
+  }, [accounts, people, loanTransactions, categories, incomeSources, transactions, subscriptions, commitments, recurringTransactions, monthlyBudgetLimit, zakatPayments, vehicleOdometerKm, vehicleOilIntervalKm, vehicleOilBaselineKm, oilChanges, fuelTankCapacityL, fuelLogs, salaryAdvances, salaryViolations, storeDebts, storeDebtPayments, businessClients, contributions, reconciliations, tripPlaces, tripJourneys, tripSettings])
 
   const value = useMemo<DataContextValue>(() => {
     const clientNextDue = (c: BusinessClient) => clientSchedule(c, transactions).nextDueDate
@@ -1793,7 +1819,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       },
       tripPlaces,
       addTripPlace(input) {
-        const place: TripPlace = { id: makeId(), name: input.name.trim() || 'مكان جديد', icon: input.icon, x: Math.round(input.x), y: Math.round(input.y) }
+        const place: TripPlace = { id: makeId(), name: input.name.trim() || 'مكان جديد', icon: input.icon, x: Math.round(input.x * 10) / 10, y: Math.round(input.y * 10) / 10 }
+        if (input.isWork) Object.assign(place, { isWork: true, workDays: input.workDays ?? DEFAULT_WORK_DAYS })
         persistTripPlaces([...tripPlaces, place])
         return place.id
       },
@@ -1802,15 +1829,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (clean.name !== undefined) clean.name = clean.name.trim() || undefined
         if (clean.x !== undefined) clean.x = Math.round(clean.x * 10) / 10
         if (clean.y !== undefined) clean.y = Math.round(clean.y * 10) / 10
+        // المنزل ما يكون مكان عمل.
+        if (id === HOME_PLACE_ID) delete clean.isWork
         persistTripPlaces(tripPlaces.map((p) => (p.id === id ? { ...p, ...Object.fromEntries(Object.entries(clean).filter(([, v]) => v !== undefined)) } : p)))
       },
       deleteTripPlace(id) {
         if (id === HOME_PLACE_ID || id === WORK_PLACE_ID) return null
-        if (activeTrip && (activeTrip.fromPlaceId === id || activeTrip.toPlaceId === id)) return null
+        if (activeJourney && (activeJourney.viaPlaceId === id || activeJourney.stops.some((st) => st.placeId === id))) return null
         const index = tripPlaces.findIndex((p) => p.id === id)
         if (index < 0) return null
         const place = tripPlaces[index]
-        const used = tripLogs.some((l) => l.fromPlaceId === id || l.toPlaceId === id)
+        const used = tripJourneys.some((j) => j.viaPlaceId === id || j.stops.some((st) => st.placeId === id))
         persistTripPlaces(used ? tripPlaces.map((p) => (p.id === id ? { ...p, archived: true } : p)) : tripPlaces.filter((p) => p.id !== id))
         return { place, index, archived: used }
       },
@@ -1819,52 +1848,78 @@ export function DataProvider({ children }: { children: ReactNode }) {
         if (archived) persistTripPlaces(tripPlaces.map((p) => (p.id === place.id ? { ...p, archived: undefined } : p)))
         else if (!tripPlaces.some((p) => p.id === place.id)) persistTripPlaces([...tripPlaces.slice(0, index), place, ...tripPlaces.slice(index)])
       },
-      tripLogs,
+      tripJourneys,
       tripSettings,
       updateTripSettings(patch) {
         persistTripSettings({ ...tripSettings, ...patch })
       },
-      activeTrip,
-      startTrip(input) {
-        persistActiveTrip({
-          kind: tripKindFor(input.fromPlaceId, input.toPlaceId),
+      activeJourney,
+      startJourney(input) {
+        persistActiveJourney({
           mode: input.mode,
-          fromPlaceId: input.fromPlaceId,
-          toPlaceId: input.toPlaceId,
+          viaPlaceId: input.mode === 'quick' ? input.viaPlaceId : undefined,
           startedAt: new Date().toISOString(),
-          readings: [input.odometerKm],
+          stops: [{ placeId: input.placeId, km: input.odometerKm }],
         })
-        if (input.mode !== tripSettings.defaultMode && tripKindFor(input.fromPlaceId, input.toPlaceId) === 'work') persistTripSettings({ ...tripSettings, defaultMode: input.mode })
+        if (input.mode !== tripSettings.defaultMode) persistTripSettings({ ...tripSettings, defaultMode: input.mode })
         persistVehicleOdometerKm(Math.max(vehicleOdometerKm ?? 0, input.odometerKm))
       },
-      recordTripReading(odometerKm) {
-        if (!activeTrip) return null
-        const next: ActiveTrip = { ...activeTrip, readings: [...activeTrip.readings, odometerKm] }
+      arriveAt(placeId, odometerKm) {
+        if (!activeJourney) return null
         persistVehicleOdometerKm(Math.max(vehicleOdometerKm ?? 0, odometerKm))
-        if (next.readings.length < stepCount(next)) {
-          persistActiveTrip(next)
+        const next: ActiveJourney = { ...activeJourney, stops: [...activeJourney.stops, { placeId, km: odometerKm }] }
+        if (next.mode === 'stops') {
+          persistActiveJourney(next)
           return null
         }
-        const log = finishTrip(next, makeId(), localIso(new Date()))
-        persistTripLogs([log, ...tripLogs])
-        persistActiveTrip(null)
-        return log
+        const journey = finishJourney(next, makeId(), localIso(new Date()))
+        persistTripJourneys([journey, ...tripJourneys])
+        persistActiveJourney(null)
+        return journey
       },
-      cancelTrip() {
-        persistActiveTrip(null)
+      finishActiveJourney() {
+        if (!activeJourney || activeJourney.mode !== 'stops' || activeJourney.stops.length < 2) return null
+        const journey = finishJourney(activeJourney, makeId(), localIso(new Date()))
+        persistTripJourneys([journey, ...tripJourneys])
+        persistActiveJourney(null)
+        return journey
       },
-      setTripExcluded(id, excluded) {
-        persistTripLogs(tripLogs.map((l) => (l.id === id ? { ...l, excluded: excluded || undefined } : l)))
+      cancelJourney() {
+        persistActiveJourney(null)
       },
-      deleteTripLog(id) {
-        const log = tripLogs.find((l) => l.id === id)
-        if (!log) return null
-        persistTripLogs(tripLogs.filter((l) => l.id !== id))
-        return log
+      updateJourney(id, patch) {
+        persistTripJourneys(
+          tripJourneys.map((j) => {
+            if (j.id !== id) return j
+            const next = { ...j, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) }
+            // عدد الأجزاء تغيّر؟ الاستبعاد القديم ما عاد يطابق.
+            if (patch.stops && patch.stops.length !== j.stops.length) next.excludedLegs = undefined
+            return next
+          }),
+        )
+        const last = patch.stops?.[patch.stops.length - 1]
+        if (last) persistVehicleOdometerKm(Math.max(vehicleOdometerKm ?? 0, last.km))
       },
-      restoreTripLog(log) {
-        if (tripLogs.some((l) => l.id === log.id)) return
-        persistTripLogs([log, ...tripLogs].sort((a, b) => b.date.localeCompare(a.date) || b.endKm - a.endKm))
+      setLegExcluded(journeyId, legIndex, excluded) {
+        persistTripJourneys(
+          tripJourneys.map((j) => {
+            if (j.id !== journeyId) return j
+            const set = new Set(j.excludedLegs ?? [])
+            if (excluded) set.add(legIndex)
+            else set.delete(legIndex)
+            return { ...j, excludedLegs: set.size ? [...set].sort((a, b) => a - b) : undefined }
+          }),
+        )
+      },
+      deleteJourney(id) {
+        const journey = tripJourneys.find((j) => j.id === id)
+        if (!journey) return null
+        persistTripJourneys(tripJourneys.filter((j) => j.id !== id))
+        return journey
+      },
+      restoreJourney(journey) {
+        if (tripJourneys.some((j) => j.id === journey.id)) return
+        persistTripJourneys([journey, ...tripJourneys].sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? '').localeCompare(a.createdAt ?? '')))
       },
       reconciliations,
       reconcileAccount(input: ReconcileInput) {
@@ -2392,7 +2447,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           contributions,
           reconciliations,
           tripPlaces,
-          tripLogs,
+          tripJourneys,
           tripSettings,
           profile: getProfile(),
         }
@@ -2423,15 +2478,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
         persistBusinessClients(snapshot.businessClients ?? [])
         persistContributions(snapshot.contributions ?? [])
         persistReconciliations(snapshot.reconciliations ?? [])
-        persistTripPlaces(ensureDefaultPlaces(snapshot.tripPlaces ?? []))
-        persistTripLogs(snapshot.tripLogs ?? [])
-        persistTripSettings({ ...DEFAULT_TRIP_SETTINGS, ...snapshot.tripSettings })
+        persistTripPlaces(ensureDefaultPlaces(snapshot.tripPlaces ?? [], snapshot.tripSettings?.workDaysPerWeek))
+        persistTripJourneys(snapshot.tripJourneys ?? migrateLegacyLogs(snapshot.tripLogs ?? []))
+        persistTripSettings({
+          ...DEFAULT_TRIP_SETTINGS,
+          calibrationAfterKm: snapshot.tripSettings?.calibrationAfterKm ?? null,
+          defaultMode: (snapshot.tripSettings?.defaultMode as string) === 'quick' ? 'quick' : 'stops',
+        })
         // نسخة قديمة بدون ملف شخصي ما تمسح الملف الحالي.
         if (snapshot.profile) saveProfile(snapshot.profile)
       },
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accounts, people, loanTransactions, categories, incomeSources, transactions, subscriptions, commitments, recurringTransactions, monthlyBudgetLimit, zakatPayments, vehicleOdometerKm, vehicleOilIntervalKm, vehicleOilBaselineKm, oilChanges, fuelTankCapacityL, fuelLogs, salaryAdvances, salaryViolations, storeDebts, storeDebtPayments, businessClients, contributions, reconciliations, tripPlaces, tripLogs, tripSettings, activeTrip])
+  }, [accounts, people, loanTransactions, categories, incomeSources, transactions, subscriptions, commitments, recurringTransactions, monthlyBudgetLimit, zakatPayments, vehicleOdometerKm, vehicleOilIntervalKm, vehicleOilBaselineKm, oilChanges, fuelTankCapacityL, fuelLogs, salaryAdvances, salaryViolations, storeDebts, storeDebtPayments, businessClients, contributions, reconciliations, tripPlaces, tripJourneys, tripSettings, activeJourney])
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
 }

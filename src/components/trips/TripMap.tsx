@@ -63,6 +63,10 @@ interface TripMapProps {
   /** تكبير مبدئي على نقطة. */
   initial?: { z: number; x: number; y: number }
   onZoomChange?: (z: number) => void
+  /** مشوار بمحطات: الأماكن بالترتيب، تُرسم أجزاء وتُرقّم (بدل from/to). */
+  path?: string[] | null
+  /** الجزء الجاي (متقطع) من آخر محطة لهالمكان. */
+  next?: string | null
   className?: string
   style?: CSSProperties
 }
@@ -82,7 +86,7 @@ const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia
  * التكبير. مواضع الأماكن للتوضيح فقط — المسافة دائمًا من قراءات العداد.
  */
 export const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
-  { places, from, to, car = null, label, tap = 'select', onPlace, ghosts = [], pin, onPin, freshId, fill = false, gesture = 'page', insets, initial, onZoomChange, className = '', style },
+  { places, from, to, car = null, label, tap = 'select', onPlace, ghosts = [], pin, onPin, freshId, fill = false, gesture = 'page', insets, initial, onZoomChange, path = null, next = null, className = '', style },
   ref,
 ) {
   const boxRef = useRef<HTMLDivElement>(null)
@@ -331,14 +335,26 @@ export const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
   const byId = (id?: string | null) => places.find((p) => p.id === id)
   const A = byId(from)
   const B = byId(to)
-  const r = A && B && A.id !== B.id ? routeGeo(A, B) : null
-  const routeKey = `${from}-${to}`
+  const r = !path && A && B && A.id !== B.id ? routeGeo(A, B) : null
+  const routeKey = path ? `p-${path.join('-')}` : `${from}-${to}`
+  // أجزاء المشوار بمحطات.
+  const pathLegs: { d: string; i: number }[] = []
+  if (path) {
+    for (let i = 1; i < path.length; i++) {
+      const pa = byId(path[i - 1])
+      const pb = byId(path[i])
+      if (pa && pb && pa.id !== pb.id) pathLegs.push({ d: routeGeo(pa, pb).d, i })
+    }
+  }
+  const lastStop = path?.length ? byId(path[path.length - 1]) : null
+  const nextPlace = byId(next)
+  const nextD = lastStop && nextPlace && lastStop.id !== nextPlace.id ? routeGeo(lastStop, nextPlace).d : null
 
   // أسماء ذكية: المختار أولًا ثم المنزل والعمل، والاسم اللي يتزاحم مع اسم أهم منه أو مع نقطة يختفي.
   const visibleLabels = useMemo(() => {
     const shown = new Set<string>()
     if (!w) return shown
-    const prio = (p: TripPlace) => (p.id === from || p.id === to ? 0 : p.id === 'home' || p.id === 'work' ? 1 : 2)
+    const prio = (p: TripPlace) => (p.id === from || p.id === to || path?.includes(p.id) || p.id === next ? 0 : p.id === 'home' || p.isWork ? 1 : 2)
     const screen = (p: { x: number; y: number }) => ({ x: (p.x - vx) * ppu, y: (p.y - vy) * ppu })
     const taken: { l: number; r: number; t: number; b: number }[] = []
     const nodes = places.map((p) => ({ id: p.id, ...screen(p) }))
@@ -354,7 +370,7 @@ export const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
       }
     }
     return shown
-  }, [places, from, to, w, vx, vy, ppu])
+  }, [places, from, to, path, next, w, vx, vy, ppu])
 
   const carBody = (
     <g transform={`scale(${s})`}>
@@ -434,6 +450,14 @@ export const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
             return <path key={`g-${a}-${b}`} className="qb-trip-rt-ghost" vectorEffect="non-scaling-stroke" d={routeGeo(ga, gb).d} />
           })}
 
+          {pathLegs.map((l) => (
+            <g key={`${routeKey}-${l.i}`}>
+              <path className="qb-trip-rt-base" vectorEffect="non-scaling-stroke" d={l.d} />
+              <path className="qb-trip-rt-draw" vectorEffect="non-scaling-stroke" pathLength={1} d={l.d} style={{ animationDelay: `${0.1 + (l.i - 1) * 0.35}s` }} />
+            </g>
+          ))}
+          {nextD && <path key={`n-${next}`} className="qb-trip-rt-next" vectorEffect="non-scaling-stroke" d={nextD} />}
+
           {r && (
             <g key={routeKey}>
               <path className="qb-trip-rt-base" vectorEffect="non-scaling-stroke" d={r.d} />
@@ -443,16 +467,28 @@ export const TripMap = forwardRef<TripMapHandle, TripMapProps>(function TripMap(
           )}
 
           {places.map((p) => {
-            const sel = p.id === from || p.id === to
+            const stopNo = path ? path.indexOf(p.id) + 1 : 0
+            const sel = path ? stopNo > 0 : p.id === from || p.id === to
+            const picked = !!next && p.id === next
+            const dim = (path && !sel && !picked) || tap === 'none' || tap === 'pin'
             const tag = tap === 'pick' ? (p.id === from ? 'من' : p.id === to ? 'إلى' : '') : ''
             return (
               <g key={p.id} transform={`translate(${p.x} ${p.y}) scale(${s})`}>
-                <g className={`qb-trip-place ${sel && tap !== 'pin' ? 'sel' : ''} ${tap === 'none' || tap === 'pin' ? 'dim' : ''} ${p.id === freshId ? 'qb-trip-drop' : ''}`}>
+                <g className={`qb-trip-place ${picked ? 'new' : sel && tap !== 'pin' ? 'sel' : ''} ${dim && !sel ? 'dim' : ''} ${p.id === freshId ? 'qb-trip-drop' : ''}`}>
                   <circle className="ring" r="15" />
                   <circle className="bg" r="15" />
                   <svg className="ic" x={-8} y={-8} width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     {TRIP_ICON_PATHS[p.icon]}
                   </svg>
+                  {p.isWork && <circle cx={10.5} cy={-10.5} r={3.8} fill="var(--color-commitment)" stroke="#0c0c0f" strokeWidth={1.5} />}
+                  {stopNo > 0 && (
+                    <g transform="translate(-11 -11)">
+                      <circle r={6.5} fill="#fff" />
+                      <text y={3} style={{ font: '700 8.5px var(--font-num)', fill: '#0a0a0c', stroke: 'none' }}>
+                        {stopNo}
+                      </text>
+                    </g>
+                  )}
                   {tag && (
                     <text className="tag" y={-21}>
                       {tag}
