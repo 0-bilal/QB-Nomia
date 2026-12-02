@@ -2,20 +2,21 @@ import { useRef, useState, type RefObject } from 'react'
 import { haptic } from '../../lib/haptics'
 import { notify } from '../../lib/notify'
 import { showUndoToast } from '../../lib/undoToast'
-import { HOME_PLACE_ID, PLACE_ICONS, routeDistance, WORK_PLACE_ID } from '../../lib/trips'
+import { DEFAULT_WORK_DAYS, HOME_PLACE_ID, PLACE_ICONS, WORK_PLACE_ID } from '../../lib/trips'
 import type { TripPlaceIcon } from '../../types'
 import { TripIcon, type TripIconName } from './TripIcons'
 import { TripMap, type TripMapHandle } from './TripMap'
 import { Hint, Shell } from './TripSheets'
-import { n1, n2, soft, useTripData, VEHICLE } from './useTripData'
+import { dayCount, n1, n2, soft, useTripData, VEHICLE, WORK } from './useTripData'
 
 const WHITE_BTN = { background: 'linear-gradient(150deg, var(--color-accent-a), var(--color-accent-b))' }
 const isCore = (id: string) => id === HOME_PLACE_ID || id === WORK_PLACE_ID
 
 /** عدد مشاوير مكان (من أو إلى). */
+/** عدد المشاوير اللي مرّت بمكان. */
 function useTripCount() {
-  const { tripLogs } = useTripData()
-  return (id: string) => tripLogs.filter((l) => l.fromPlaceId === id || l.toPlaceId === id).length
+  const { tripJourneys } = useTripData()
+  return (id: string) => tripJourneys.filter((j) => j.viaPlaceId === id || j.stops.some((s) => s.placeId === id)).length
 }
 const tripsWord = (n: number) => (n === 1 ? 'مشوار واحد' : n === 2 ? 'مشوارين' : n <= 10 ? `${n} مشاوير` : `${n} مشوار`)
 
@@ -64,26 +65,29 @@ export function MapZoomControls({ mapRef, onExpand, onFit, zoom, className = '' 
 // ---------- مكان جديد / تعديل مكان ----------
 
 export function TripPlaceSheet({ placeId, onClose, onSaved, onDeleted }: { placeId?: string; onClose: () => void; onSaved: (id: string) => void; onDeleted?: () => void }) {
-  const { mapPlaces, place, addTripPlace, updateTripPlace, deleteTripPlace, activeTrip } = useTripData()
+  const { mapPlaces, place, addTripPlace, updateTripPlace, deleteTripPlace, activeJourney } = useTripData()
   const count = useTripCount()
   const editing = placeId ? place(placeId) : undefined
   const core = !!editing && isCore(editing.id)
   const [name, setName] = useState(editing?.name ?? '')
   const [icon, setIcon] = useState<TripPlaceIcon>(editing?.icon ?? 'gym')
+  const [isWork, setIsWork] = useState(!!editing?.isWork)
+  const [workDays, setWorkDays] = useState(editing?.workDays ?? DEFAULT_WORK_DAYS)
   const [pin, setPin] = useState<{ x: number; y: number } | null>(editing ? { x: editing.x, y: editing.y } : null)
   const [confirm, setConfirm] = useState(false)
   const trips = editing ? count(editing.id) : 0
-  const inTrip = !!editing && !!activeTrip && (activeTrip.fromPlaceId === editing.id || activeTrip.toPlaceId === editing.id)
+  const inTrip = !!editing && !!activeJourney && (activeJourney.viaPlaceId === editing.id || activeJourney.stops.some((st) => st.placeId === editing.id))
+  const isHome = editing?.id === HOME_PLACE_ID
 
   function save() {
     if (!pin) return
     haptic('success')
     if (editing) {
-      updateTripPlace(editing.id, { name, icon: core ? undefined : icon, x: pin.x, y: pin.y })
+      updateTripPlace(editing.id, { name, icon: core ? undefined : icon, x: pin.x, y: pin.y, isWork: isHome ? undefined : isWork, workDays: isWork ? workDays : undefined })
       notify('success', 'انحفظ التعديل')
       onSaved(editing.id)
     } else {
-      const id = addTripPlace({ name, icon, x: pin.x, y: pin.y })
+      const id = addTripPlace({ name, icon, x: pin.x, y: pin.y, isWork, workDays })
       notify('success', 'انحفظ المكان')
       onSaved(id)
     }
@@ -158,6 +162,49 @@ export function TripPlaceSheet({ placeId, onClose, onSaved, onDeleted }: { place
           الخريطة للتوضيح فقط. <b>المسافة تنحسب من العداد</b> أول مرة تروح له.
         </Hint>
       )}
+      {!isHome && (
+        <div className="qb-card mt-2.5 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => {
+              haptic('tick')
+              setIsWork(!isWork)
+            }}
+            className="flex w-full items-center gap-3 px-3.5 py-3 text-right"
+          >
+            <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px]" style={{ background: soft(WORK), color: WORK }}>
+              <TripIcon name="work" size={16} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13.5px] font-semibold">مكان عمل</span>
+              <span className="block text-[11px] text-[var(--color-text-3)]">يظهر ببطاقة أماكن العمل بتكلفة يوم وشهر</span>
+            </span>
+            <span className="relative h-7 w-[46px] flex-none rounded-full transition-colors" style={{ background: isWork ? WORK : 'var(--color-surface-high)' }} role="switch" aria-checked={isWork}>
+              <span className="absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white" style={{ right: 3, transform: isWork ? 'translateX(-18px)' : 'none', transition: 'transform 350ms var(--ease-spring)' }} />
+            </span>
+          </button>
+          {isWork && (
+            <div className="flex items-center gap-3 border-t border-[var(--color-border)] px-3.5 py-3">
+              <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px] bg-[var(--color-surface-high)] text-[var(--color-text-2)]">
+                <TripIcon name="cal" size={16} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13.5px] font-semibold">أيام الدوام فيه بالأسبوع</span>
+                <span className="block text-[11px] text-[var(--color-text-3)]">{dayCount(workDays)} · للتقدير الشهري</span>
+              </span>
+              <span dir="ltr" className="flex items-center gap-1.5">
+                <button type="button" aria-label="أقل" onClick={() => setWorkDays(Math.max(1, workDays - 1))} className="qb-press grid h-8 w-8 place-items-center rounded-full bg-white/[0.07]">
+                  <TripIcon name="minus" size={14} width={2.6} />
+                </button>
+                <b className="num min-w-[20px] text-center text-[15px]">{workDays}</b>
+                <button type="button" aria-label="أكثر" onClick={() => setWorkDays(Math.min(7, workDays + 1))} className="qb-press grid h-8 w-8 place-items-center rounded-full bg-white/[0.07]">
+                  <TripIcon name="plus" size={14} width={2.6} />
+                </button>
+              </span>
+            </div>
+          )}
+        </div>
+      )}
       <button
         type="button"
         disabled={!pin}
@@ -213,17 +260,18 @@ function TrashGlyph() {
 // ---------- قائمة الأماكن ----------
 
 export function TripPlacesListSheet({ onClose, onEdit, onAdd }: { onClose: () => void; onEdit: (id: string) => void; onAdd: () => void }) {
-  const { mapPlaces, tripLogs } = useTripData()
+  const { mapPlaces, routeOf } = useTripData()
   const count = useTripCount()
   return (
     <Shell title="أماكنك" lead="اضغط أي مكان لتعديله أو حذفه" onClose={onClose}>
       <div className="qb-card mt-3.5 overflow-hidden">
         {mapPlaces.map((p, i) => {
           const n = count(p.id)
-          const d = p.id === HOME_PLACE_ID ? null : routeDistance(tripLogs, HOME_PLACE_ID, p.id)
+          const r = p.id === HOME_PLACE_ID ? null : routeOf(HOME_PLACE_ID, p.id)
+          const d = r ? { mean: r.oneWay } : null
           return (
             <button key={p.id} type="button" onClick={() => onEdit(p.id)} className={`qb-press flex w-full items-center gap-3 px-3.5 py-3 text-right ${i ? 'border-t border-[var(--color-border)]' : ''}`}>
-              <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px]" style={isCore(p.id) ? { background: soft(VEHICLE), color: VEHICLE } : { background: 'var(--color-surface-high)', color: 'var(--color-text-2)' }}>
+              <span className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[11px]" style={p.id === HOME_PLACE_ID ? { background: soft(VEHICLE), color: VEHICLE } : p.isWork ? { background: soft(WORK), color: WORK } : { background: 'var(--color-surface-high)', color: 'var(--color-text-2)' }}>
                 <TripIcon name={p.icon} size={16} />
               </span>
               <span className="min-w-0 flex-1">
@@ -253,7 +301,7 @@ export function TripPlacesListSheet({ onClose, onEdit, onAdd }: { onClose: () =>
 // ---------- الخريطة بملء الشاشة ----------
 
 export function TripMapFull({ initialSel, onClose, onStart, onEdit, onList, onAdd }: { initialSel: string; onClose: () => void; onStart: (to: string) => void; onEdit: (id: string) => void; onList: () => void; onAdd: () => void }) {
-  const { mapPlaces, tripLogs, workPerKm, oncePerKm } = useTripData()
+  const { mapPlaces, routeOf, perKmFor } = useTripData()
   const count = useTripCount()
   const mapRef = useRef<TripMapHandle>(null)
   const [sel, setSel] = useState(mapPlaces.some((p) => p.id === initialSel) ? initialSel : WORK_PLACE_ID)
@@ -261,9 +309,10 @@ export function TripMapFull({ initialSel, onClose, onStart, onEdit, onList, onAd
   const chipsRef = useRef<HTMLDivElement>(null)
   const selected = mapPlaces.find((p) => p.id === sel) ?? mapPlaces[0]
   const isHome = selected.id === HOME_PLACE_ID
-  const isWork = selected.id === WORK_PLACE_ID
-  const dist = isHome ? null : routeDistance(tripLogs, HOME_PLACE_ID, selected.id)
-  const pk = isWork ? workPerKm : oncePerKm
+  const isWork = !!selected.isWork
+  const route = isHome ? null : routeOf(HOME_PLACE_ID, selected.id)
+  const dist = route ? { mean: route.oneWay } : null
+  const pk = perKmFor({ isWork })
   const n = count(selected.id)
   const fitted = useRef(false)
 
@@ -341,12 +390,12 @@ export function TripMapFull({ initialSel, onClose, onStart, onEdit, onList, onAd
         </div>
         <div key={selected.id} className="mx-4 rounded-[22px] border border-[var(--color-border-strong)] p-3.5" style={{ background: 'rgba(26,26,31,.94)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', animation: 'qb-rise 400ms var(--ease-out-expo) both' }}>
           <div className="flex items-center gap-3">
-            <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[14px]" style={isCore(selected.id) ? { background: soft(VEHICLE), color: VEHICLE } : { background: 'var(--color-surface-high)', color: 'var(--color-text-2)' }}>
+            <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[14px]" style={isHome ? { background: soft(VEHICLE), color: VEHICLE } : isWork ? { background: soft(WORK), color: WORK } : { background: 'var(--color-surface-high)', color: 'var(--color-text-2)' }}>
               <TripIcon name={selected.icon} size={19} />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[15px] font-semibold">{selected.name}</span>
-              <span className="block text-[11px] text-[var(--color-text-3)]">{isHome ? 'نقطة بداية مشاويرك' : isWork ? 'مشوار العمل · ذهاب وعودة باليوم' : n ? `${tripsWord(n)} من المنزل` : 'ما سجّلت له مشوار بعد'}</span>
+              <span className="block text-[11px] text-[var(--color-text-3)]">{isHome ? 'نقطة بداية مشاويرك' : isWork ? 'مكان عمل · ذهاب وعودة باليوم' : n ? `${tripsWord(n)} من المنزل` : 'ما سجّلت له مشوار بعد'}</span>
             </span>
             {isCore(selected.id) && <span className="rounded-full bg-[var(--color-surface-high)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-text-2)]">أساسي</span>}
           </div>
@@ -357,7 +406,7 @@ export function TripMapFull({ initialSel, onClose, onStart, onEdit, onList, onAd
               </span>
               {pk && (
                 <span>
-                  ذهاب وعودة <b className="num text-[13px] text-[var(--color-text)]">{n2(dist.mean * 2 * pk.total)}</b> ر.س
+                  ذهاب وعودة <b className="num text-[13px] text-[var(--color-text)]">{n2(route!.both * pk.total)}</b> ر.س
                 </span>
               )}
             </div>

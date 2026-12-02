@@ -872,3 +872,6 @@ textarea:focus {
   .qb-trip-rt-draw { animation: none; stroke-dashoffset: 0; }
   .qb-trip-rt-run, .qb-trip-place.sel .ring, .qb-trip-pulse, .qb-trip-drop, .qb-trip-label { animation: none; }
 }
+.qb-trip-rt-next { fill: none; stroke: var(--color-vehicle); stroke-width: 1.6; stroke-dasharray: 3 4; opacity: 0.75; animation: qb-trip-dash 1s linear infinite; }
+@keyframes qb-trip-dash { to { stroke-dashoffset: -14; } }
+@media (prefers-reduced-motion: reduce) { .qb-trip-rt-next { animation: none; } }

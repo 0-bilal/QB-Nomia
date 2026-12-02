@@ -13,7 +13,7 @@ import { rise } from '../lib/motion'
 import { VehicleLogSection, type LogScrollContext } from '../components/VehicleLogSection'
 import { TripCostSection } from '../components/trips/TripCostSection'
 import { TripCapsule } from '../components/trips/TripCapsule'
-import { TripReadingSheet, TripResultSheet, TripStartSheet, type TripSheetState } from '../components/trips/TripSheets'
+import { TripArriveSheet, TripEditJourneySheet, TripResultSheet, TripStartSheet, type TripSheetState } from '../components/trips/TripSheets'
 import { TripMapFull, TripPlaceSheet, TripPlacesListSheet } from '../components/trips/TripPlaces'
 
 function EditIcon() {
@@ -115,7 +115,7 @@ export function VehicleScreen() {
     fuelTankCapacityL,
     setFuelTankCapacityL,
     fuelLogs,
-    activeTrip,
+    activeJourney,
   } = useData()
   const [tripSheet, setTripSheet] = useState<TripSheetState | null>(null)
   const [freshPlaceId, setFreshPlaceId] = useState<string | null>(null)
@@ -141,10 +141,19 @@ export function VehicleScreen() {
   const oilColor = oil ? (oil.overdue ? 'var(--color-expense)' : oil.dueSoon ? 'var(--color-subscription)' : vColor) : vColor
 
   return (
-    <ScreenScroll header={<ScreenHeader title="صيانة السيارة" onBack={() => navigate(-1)} capsuleTitle={logCtx ? 'سجل العمليات' : undefined} capsuleMeta={logCtx?.month ?? undefined} capsule={activeTrip ? <TripCapsule trip={activeTrip} onRecord={() => setTripSheet({ kind: 'reading' })} /> : undefined} />}>
-      {tripSheet?.kind === 'start' && <TripStartSheet initialFrom={tripSheet.from} initialTo={tripSheet.to} onClose={() => setTripSheet(null)} />}
-      {tripSheet?.kind === 'reading' && activeTrip && <TripReadingSheet onClose={() => setTripSheet(null)} onFinished={(log) => setTripSheet({ kind: 'result', log })} />}
-      {tripSheet?.kind === 'result' && <TripResultSheet log={tripSheet.log} onClose={() => setTripSheet(null)} />}
+    <ScreenScroll header={<ScreenHeader title="صيانة السيارة" onBack={() => navigate(-1)} capsuleTitle={logCtx ? 'سجل العمليات' : undefined} capsuleMeta={logCtx?.month ?? undefined} capsule={activeJourney ? <TripCapsule journey={activeJourney} onArrive={() => setTripSheet({ kind: 'arrive' })} /> : undefined} />}>
+      {tripSheet?.kind === 'start' && <TripStartSheet initial={tripSheet} onClose={() => setTripSheet(null)} />}
+      {tripSheet?.kind === 'arrive' && activeJourney && (
+        <TripArriveSheet
+          key={tripSheet.pick ?? 'arrive'}
+          initialPick={tripSheet.pick}
+          onClose={() => setTripSheet(null)}
+          onFinished={(journey) => setTripSheet({ kind: 'result', journey })}
+          onAddPlace={() => setTripSheet({ kind: 'place', then: 'arrive' })}
+        />
+      )}
+      {tripSheet?.kind === 'result' && <TripResultSheet journey={tripSheet.journey} onClose={() => setTripSheet(null)} />}
+      {tripSheet?.kind === 'edit' && <TripEditJourneySheet journeyId={tripSheet.journeyId} onClose={() => setTripSheet(null)} />}
       {mapFull && (
         <TripMapFull
           key={sectionKey}
@@ -152,7 +161,7 @@ export function VehicleScreen() {
           onClose={() => setMapFull(null)}
           onStart={(to) => {
             setMapFull(null)
-            setTripSheet({ kind: 'start', from: 'home', to })
+            setTripSheet({ kind: 'start', placeId: 'home', viaPlaceId: to === 'home' ? undefined : to })
           }}
           onEdit={(id) => setTripSheet({ kind: 'place', id })}
           onList={() => setTripSheet({ kind: 'places' })}
@@ -166,13 +175,14 @@ export function VehicleScreen() {
         <TripPlaceSheet
           key={tripSheet.id ?? 'new'}
           placeId={tripSheet.id}
-          onClose={() => setTripSheet(null)}
+          onClose={() => setTripSheet(tripSheet.then === 'arrive' && activeJourney ? { kind: 'arrive' } : null)}
           onSaved={(id) => {
             if (!tripSheet.id) setFreshPlaceId(id)
             setSectionSel(id === 'home' ? null : id)
             setSectionKey((k) => k + 1)
             if (mapFull) setMapFull(id)
-            setTripSheet(null)
+            // مكان جديد من «وصلت»: نرجع لها والمكان مختار.
+            setTripSheet(tripSheet.then === 'arrive' && activeJourney ? { kind: 'arrive', pick: id } : null)
           }}
           onDeleted={() => {
             setSectionSel(null)
