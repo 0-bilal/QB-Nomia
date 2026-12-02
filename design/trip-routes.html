@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سجل المسارات</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050506; --void:#0b0b0d; --surface:#121215; --surface-el:#1a1a1f; --surface-hi:#24242a;
+    --border:rgba(255,255,255,.07); --border-strong:rgba(255,255,255,.13); --accent-line:rgba(255,255,255,.28);
+    --accent:#f4f4f6; --on-accent:#0a0a0c;
+    --text:#f4f4f6; --text-2:#a1a1ad; --text-3:#62626d;
+    --income:#3ee08f; --expense:#ff5f6d; --sub:#ffbf47; --commit:#5fb3ff;
+    --vehicle:#45c8ff; --fuel:#ff8a1a;
+    --font-sans:'Readex Pro',system-ui,sans-serif; --font-num:'Inter',system-ui,sans-serif;
+    --spring:cubic-bezier(.34,1.56,.64,1); --expo:cubic-bezier(.16,1,.3,1); --calm:cubic-bezier(.22,1,.36,1);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:#000}
+  body{font-family:var(--font-sans);color:var(--text);min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 60px;gap:18px}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+  .num{font-family:var(--font-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .sar{font-family:var(--font-sans);font-size:.66em;color:var(--text-3);font-weight:500;margin-right:3px;letter-spacing:0}
+  .u{font-family:var(--font-sans);font-size:.7em;color:var(--text-3);font-weight:500;margin-right:2px;letter-spacing:0}
+  svg.i{fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:2;flex:none}
+  .press{transition:transform .2s var(--spring)}.press:active{transform:scale(.97)}
+  .soft-v{background:color-mix(in srgb,var(--vehicle) 16%,transparent);color:var(--vehicle)}
+  .soft-c{background:color-mix(in srgb,var(--commit) 16%,transparent);color:var(--commit)}
+  .soft-n{background:var(--surface-hi);color:var(--text-2)}
+  .soft-r{background:color-mix(in srgb,var(--expense) 14%,transparent);color:var(--expense)}
+
+  .intro{width:100%;max-width:420px}
+  .intro h1{font-size:22px;font-weight:700}
+  .intro p{font-size:12px;color:var(--text-3);margin-top:4px;line-height:1.8}
+  .panel{width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:14px}
+  .plbl{font-size:11.5px;color:var(--text-3);font-weight:500}
+  .views{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .views button{height:46px;border-radius:14px;font-size:11px;font-weight:600;color:var(--text-2);background:rgba(255,255,255,.035);border:1px solid var(--border);text-align:center;line-height:1.3;padding:0 4px}
+  .views button b{font:700 10px var(--font-num);color:var(--text-3);display:block}
+  .views button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .views button.on b{color:var(--on-accent);opacity:.6}
+  .optdesc{font-size:12px;color:var(--text-2);line-height:1.8}
+  .optdesc b{color:var(--text)}
+
+  .phone{width:390px;max-width:100%;height:844px;background:var(--bg);border-radius:40px;border:1px solid #1d1d22;position:relative;overflow:hidden;box-shadow:0 40px 120px -40px rgba(0,0,0,.9);isolation:isolate}
+  @media (max-width:440px){.phone{border-radius:28px;height:88vh;min-height:720px}}
+  .aurora{position:absolute;inset:-10% -10% auto;height:280px;pointer-events:none;z-index:0;background:radial-gradient(60% 70% at 70% 10%,rgba(255,255,255,.1),transparent 70%),radial-gradient(50% 60% at 15% 0%,rgba(69,200,255,.07),transparent 70%)}
+  .scroll{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;padding:68px 20px 40px;z-index:1}
+  .scroll::-webkit-scrollbar{display:none}
+  .hdr{position:absolute;top:0;left:0;right:0;z-index:6;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;pointer-events:none}
+  .hdr > *{pointer-events:auto}
+  .glass{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(28,28,33,.9);border:1px solid var(--border-strong);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6)}
+  .capsule{position:relative;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 6px 0 14px;border-radius:999px;background:rgba(28,28,33,.9);border:1px solid var(--border-strong);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);box-shadow:0 12px 30px -12px rgba(0,0,0,.8);font-size:12.5px;font-weight:600;white-space:nowrap;animation:cap-in 420ms var(--spring) both}
+  .capsule .sep{width:1px;height:14px;background:var(--border-strong)}
+  .capsule .meta{color:var(--text-2);font-weight:500}
+  .capsule .act{height:30px;padding:0 12px;border-radius:999px;background:var(--vehicle);color:var(--on-accent);font-size:12px;font-weight:700;display:inline-flex;align-items:center}
+  .capsule.plain{padding:0 16px}
+  .pulse{width:8px;height:8px;border-radius:50%;background:var(--vehicle);animation:pulse 1.6s ease-out infinite;flex:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(69,200,255,.55)}100%{box-shadow:0 0 0 9px rgba(69,200,255,0)}}
+  @keyframes cap-in{from{opacity:0;transform:translateY(-8px) scale(.6)}to{opacity:1;transform:none}}
+  @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .rise{animation:rise 520ms var(--expo) both;animation-delay:calc(var(--i,0) * 55ms)}
+  .scroll:not(.anim) .rise{animation:none}
+
+  .big-title{font-size:28px;font-weight:700}
+  .sub-title{font-size:12px;color:var(--text-3);margin-top:2px}
+  .sec{display:flex;align-items:center;justify-content:space-between;margin:22px 4px 10px}
+  .sec b{font-size:15px;font-weight:600}
+  .sec small,.sec button{font-size:11.5px;color:var(--text-3)}
+  .sec button{color:var(--text-2);font-weight:600;display:inline-flex;align-items:center;gap:3px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:22px;overflow:hidden}
+  .hero{position:relative;border-radius:22px;padding:16px;border:1px solid var(--border);background:radial-gradient(120% 80% at 0% 0%,rgba(255,255,255,.06),transparent 55%),linear-gradient(165deg,var(--surface-el),var(--bg));overflow:hidden}
+  .ico{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex:none}
+  .ico.sm{width:34px;height:34px;border-radius:11px}
+  .badge{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;font-size:10px;font-weight:600;white-space:nowrap}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 14px;width:100%;text-align:right}
+  .row + .row{border-top:1px solid var(--border)}
+  .row .t{flex:1;min-width:0}
+  .row .t b{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600}
+  .row .t small{display:block;font-size:11px;color:var(--text-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .e{text-align:left;flex:none}
+  .row .e .a{font:700 14px var(--font-num)}
+  .row .e .l{font:500 11px var(--font-num);color:var(--text-3);margin-top:2px}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tile{padding:11px 12px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid var(--border)}
+  .tile .k{font-size:10.5px;color:var(--text-3);display:flex;align-items:center;gap:5px}
+  .tile .v{font:700 16px var(--font-num);margin-top:4px}
+  .tile .s{font:500 11px var(--font-num);color:var(--text-3);margin-top:2px}
+  .btn{height:50px;border-radius:17px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;width:100%}
+  .btn.primary{background:linear-gradient(150deg,#fff,#a9a9b3);color:var(--on-accent)}
+  .btn.ghost{background:rgba(255,255,255,.06);border:1px solid var(--border-strong)}
+  .btn.blue{background:var(--vehicle);color:var(--on-accent)}
+  .btn:disabled{opacity:.35}
+  .btns{display:grid;grid-template-columns:1.5fr 1fr;gap:8px;margin-top:14px}
+  .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -20px 12px;padding:0 20px}
+  .chips::-webkit-scrollbar{display:none}
+  .chips button{flex:none;height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;background:var(--surface);border:1px solid var(--border);color:var(--text-2);display:inline-flex;align-items:center;gap:5px;transition:all .25s var(--spring)}
+  .chips button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .pair{display:flex;align-items:center;flex:none}
+  .pair .ico{width:30px;height:30px;border-radius:10px;border:2px solid var(--surface)}
+  .pair .ico + .ico{margin-right:-9px}
+  .share{height:4px;border-radius:4px;background:var(--surface-hi);margin-top:7px;overflow:hidden}
+  .share i{display:block;height:100%;border-radius:4px;background:var(--vehicle)}
+  .hint{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:16px;margin-top:10px;font-size:11.5px;line-height:1.7;color:var(--text-2);background:rgba(255,255,255,.035);border:1px solid var(--border)}
+  .hint b{color:var(--text);font-weight:600}
+  .legs{margin-top:14px}
+  .leg{display:flex;gap:12px;position:relative;padding-bottom:12px}
+  .leg:last-child{padding-bottom:0}
+  .leg .dot{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none;z-index:1;border:1px solid var(--border-strong);background:var(--surface-hi);color:var(--text-2)}
+  .leg.done .dot{background:var(--vehicle);color:var(--on-accent);border-color:var(--vehicle)}
+  .leg.now .dot{background:transparent;color:var(--vehicle);border:2px dashed var(--vehicle)}
+  .leg::after{content:'';position:absolute;right:13.5px;top:28px;bottom:0;width:1px;background:var(--vehicle)}
+  .leg:last-child::after{display:none}
+  .leg.now::after{display:none}
+  .leg .st{flex:1;min-height:28px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .leg .st b{font-size:13px;font-weight:600}
+  .leg .st small{display:block;font-size:10.5px;color:var(--text-3);font-weight:500;margin-top:1px}
+  .leg .st span{font:600 13px var(--font-num);text-align:left}
+  .leg .st em{font-style:normal;display:block;font:600 11px var(--font-num);color:var(--vehicle)}
+  .legcost{margin:-4px 40px 10px 0;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;background:color-mix(in srgb,var(--vehicle) 10%,transparent);border:1px solid color-mix(in srgb,var(--vehicle) 25%,transparent);font:600 10.5px var(--font-num);color:var(--vehicle)}
+  .dir{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:6px;background:var(--surface-hi);color:var(--text-2);font-size:10px}
+
+  .map{position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(90% 80% at 75% 15%,rgba(69,200,255,.06),transparent 60%),#0c0c0f;border:1px solid var(--border)}
+  .map svg{display:block;width:100%;height:auto}
+  .road{fill:none;stroke:rgba(255,255,255,.05);stroke-linecap:round}
+  .road-c{fill:none;stroke:rgba(255,255,255,.08);stroke-width:.7;stroke-dasharray:4 6}
+  .blk{fill:rgba(255,255,255,.02);stroke:rgba(255,255,255,.035);stroke-width:.6}
+  .park{fill:rgba(62,224,143,.035);stroke:rgba(62,224,143,.06);stroke-width:.6}
+  .rt-base{fill:none;stroke:color-mix(in srgb,var(--vehicle) 22%,transparent);stroke-width:7;stroke-linecap:round}
+  .rt-draw{fill:none;stroke:var(--vehicle);stroke-width:2.4;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1s var(--calm) forwards}
+  .rt-next{fill:none;stroke:var(--vehicle);stroke-width:1.6;stroke-dasharray:3 4;opacity:.7;animation:dash 1s linear infinite}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  @keyframes dash{to{stroke-dashoffset:-14}}
+  .pl .bg{fill:var(--surface-el);stroke:rgba(255,255,255,.16);stroke-width:1}
+  .pl .ic{color:var(--text-2)}
+  .pl.sel .bg{fill:var(--vehicle);stroke:var(--vehicle)}
+  .pl.sel .ic{color:#0a0a0c}
+  .pl.pick .bg{fill:var(--accent);stroke:var(--accent)}
+  .pl.pick .ic{color:#0a0a0c}
+  .pl.dim{opacity:.5}
+  .pl text{font:500 9.5px var(--font-sans);fill:var(--text-2);text-anchor:middle;paint-order:stroke;stroke:#0c0c0f;stroke-width:3px}
+  .pl.sel text,.pl.pick text{fill:var(--text);font-weight:600}
+  .pl text.num-tag{font:700 8.5px var(--font-num);fill:#0a0a0c;stroke:none;text-anchor:middle}
+  .pl .wk{fill:var(--commit);stroke:#0c0c0f;stroke-width:1.5}
+
+  .bars{direction:ltr;display:flex;align-items:flex-end;gap:5px;height:80px;position:relative;margin-top:14px}
+  .bars .b{flex:1;border-radius:6px 6px 3px 3px;background:color-mix(in srgb,var(--vehicle) 55%,transparent);animation:grow .6s var(--calm) both;transform-origin:bottom}
+  .bars .b.back{background:color-mix(in srgb,var(--commit) 55%,transparent)}
+  .bars .b.ex{background:repeating-linear-gradient(135deg,var(--surface-hi) 0 4px,transparent 4px 8px);border:1px dashed var(--border-strong)}
+  @keyframes grow{from{transform:scaleY(0)}}
+  .legend{display:flex;gap:14px;font-size:11px;color:var(--text-2);margin-top:8px}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .legend i{width:7px;height:7px;border-radius:50%}
+
+  .sheet-wrap{position:absolute;inset:0;z-index:20;display:flex;align-items:flex-end}
+  .scrim{position:absolute;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fade .18s ease-out both}
+  .sheet{position:relative;width:100%;border-radius:32px 32px 0 0;border:1px solid var(--border-strong);border-bottom:0;background:var(--surface-el);padding:8px 20px 18px;box-shadow:0 -24px 60px -20px rgba(0,0,0,.85);animation:sheet-in .42s var(--expo) both;max-height:96%;overflow-y:auto;scrollbar-width:none}
+  .sheet::-webkit-scrollbar{display:none}
+  .handle{width:38px;height:5px;border-radius:5px;background:rgba(255,255,255,.18);margin:4px auto 12px}
+  .sheet h3{font-size:17px;font-weight:600;text-align:center}
+  .sheet .lead{font-size:11.5px;color:var(--text-3);text-align:center;margin-top:3px;line-height:1.7}
+  @keyframes fade{from{opacity:0}}
+  @keyframes sheet-in{from{transform:translateY(100%)}}
+  .readout{text-align:center;margin:10px 0 2px}
+  .readout .lbl{font-size:12px;color:var(--text-2)}
+  .readout .val{display:flex;justify-content:center;align-items:baseline;gap:8px;direction:ltr}
+  .readout .val b{font:700 34px var(--font-num);letter-spacing:-.03em;color:var(--vehicle)}
+  .readout .val span{font-size:14px;color:var(--text-3)}
+  .live{display:flex;justify-content:center;gap:8px;margin:4px 0 10px;min-height:26px;flex-wrap:wrap}
+  .pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:rgba(255,255,255,.06);border:1px solid var(--border-strong);color:var(--text-2)}
+  .pill.good{color:var(--vehicle);border-color:color-mix(in srgb,var(--vehicle) 40%,transparent);background:color-mix(in srgb,var(--vehicle) 12%,transparent)}
+  .pad{display:grid;grid-template-columns:repeat(3,1fr) 1.05fr;gap:7px;direction:ltr}
+  .pad button{height:46px;border-radius:16px;background:rgba(255,255,255,.045);font:600 20px var(--font-num);text-align:center}
+  .pad .del{grid-column:4;grid-row:1;color:var(--vehicle);background:color-mix(in srgb,var(--vehicle) 12%,transparent);display:grid;place-items:center}
+  .pad .go{grid-column:4;grid-row:2/span 3;background:var(--vehicle);color:var(--on-accent);font:700 13px var(--font-sans);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;direction:rtl;padding:0 4px;line-height:1.3}
+  .pad .go:disabled{opacity:.35}
+  .pickrow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px -20px 0;padding:0 20px}
+  .pickrow::-webkit-scrollbar{display:none}
+  .pickrow button{flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 10px;border-radius:999px;font-size:12px;font-weight:600;background:var(--surface);border:1px solid var(--border-strong);color:var(--text-2);transition:all .25s var(--spring)}
+  .pickrow button.on{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .mode{padding:11px 12px;border-radius:16px;background:rgba(255,255,255,.035);border:1px solid var(--border);text-align:right}
+  .mode.on{border-color:color-mix(in srgb,var(--vehicle) 55%,transparent);background:color-mix(in srgb,var(--vehicle) 9%,transparent)}
+  .mode b{font-size:13px;font-weight:600;display:flex;align-items:center;justify-content:space-between}
+  .mode b i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--border-strong)}
+  .mode.on b i{border:5px solid var(--vehicle)}
+  .mode small{display:block;font-size:10.5px;color:var(--text-3);margin-top:4px;line-height:1.6}
+  .toggle{width:46px;height:28px;border-radius:999px;background:var(--surface-hi);position:relative;transition:background .3s;flex:none}
+  .toggle::after{content:'';position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .35s var(--spring)}
+  .toggle.on{background:var(--commit)}
+  .toggle.on::after{transform:translateX(-18px)}
+  .name-in{width:100%;height:48px;border-radius:16px;background:var(--surface);border:1px solid var(--border);font-size:14px;padding:0 14px;color:var(--text);display:flex;align-items:center;margin-top:12px}
+  .stepper{display:flex;align-items:center;gap:6px;direction:ltr}
+  .stepper button{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.07);display:grid;place-items:center}
+  .stepper b{font:700 14px var(--font-num);min-width:20px;text-align:center}
+
+  .notes{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:16px}
+  .notes h2{font-size:15px;font-weight:600;margin-bottom:8px}
+  .notes li{font-size:12px;color:var(--text-2);line-height:1.9;margin-right:16px}
+  .notes li b{color:var(--text)}
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>سجل المسارات</h1>
+  <p>كل مسار بين مكانين له سجله وتكلفته (الاتجاهين بسجل واحد). المشوار صار بمحطات: كل وصول لمكان يقفل جزء وينزل بسجل مساره. وأي مكان تقدر تعلّمه «مكان عمل» بتقدير شهري خاص. النموذج تفاعلي: جرّب مشوار كامل من «بدء مشوار».</p>
+</div>
+
+<div class="panel">
+  <div class="plbl">الشاشة</div>
+  <div class="views" id="views"></div>
+  <div class="optdesc" id="desc"></div>
+</div>
+
+<div class="phone">
+  <div class="aurora"></div>
+  <div class="hdr" id="hdr"></div>
+  <div class="scroll" id="scroll"></div>
+  <div id="sheetHost"></div>
+</div>
+
+<div class="notes">
+  <h2>قرارات التصميم</h2>
+  <ul>
+    <li><b>المسار = مكانين:</b> «المنزل ↔ العمل» سجل واحد، وداخله الذهاب والعودة كل واحد بمتوسطه. «المنزل ↔ المكتب» سجل ثاني مستقل، و«العمل ↔ السوق» ثالث.</li>
+    <li><b>مشوار بمحطات:</b> تبدأ من مكان، وكل ما توصل تضغط «وصلت» وتختار المكان من الخريطة أو الشريط وتسجّل العداد. كل جزء ينحفظ بسجل مساره، والمشوار كله يبقى مجموع واحد بآخر المشاوير.</li>
+    <li><b>«سريع» باقي:</b> قراءتين (خروج ورجوع لنفس المكان) وينحسب بسجل المسار «ذهاب وعودة»، بدون تقسيم.</li>
+    <li><b>أكثر من مكان عمل:</b> مفتاح «مكان عمل» بتعديل المكان، بأيام دوام لكل واحد. كل مكان عمل له بطاقة بتكلفة اليوم والشهر، وعلى الخريطة علامة زرقاء صغيرة (`commitment`).</li>
+    <li><b>مساراتي:</b> مرتبة بالأكثر تكلفة بالفترة (هذا الشهر، الشهر الماضي، الكل)، مع شريط نصيب كل مسار من مجموع الفترة.</li>
+    <li><b>صفحة المسار:</b> خريطة بالمسار وحده، الذهاب والعودة، مجموع الشهر، رسم كل مرة (الذهاب أزرق فاتح والعودة أزرق الالتزامات)، وسجل المرات مع استبعاد أو حذف.</li>
+    <li><b>البيانات القديمة تتوزّع:</b> اليوم المفصّل ينقسم ذهاب وعودة، والسريع «ذهاب وعودة»، والمشاوير العادية بمساراتها.</li>
+  </ul>
+</div>
+
+<script>
+const ICONS = {
+  back:'<path d="M9 6l6 6-6 6"/>', chevL:'<path d="M15 6l-6 6 6 6"/>',
+  home:'<path d="M4 11 12 4l8 7"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>',
+  work:'<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 12.5h17"/>',
+  people:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 5.2a3 3 0 0 1 0 5.6M17.5 14.2A5.5 5.5 0 0 1 20.5 19"/>',
+  gym:'<path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
+  cart:'<path d="M3.5 4.5h2l2.2 10.2h10.1l2-7.2H6.6"/><circle cx="9.5" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/>',
+  star:'<path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6Z"/>',
+  pin:'<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/>',
+  route:'<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8"/>',
+  play:'<path d="M8 5.5v13l10-6.5-10-6.5Z"/>', check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', flag:'<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  del:'<path d="M20 6H9l-5 6 5 6h11a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1Z"/><path d="m16 10-4 4m0-4 4 4"/>',
+  plus:'<path d="M12 6v12M6 12h12"/>', minus:'<path d="M6 12h12"/>', info:'<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
+  swap:'<path d="M7 7h12l-3-3M17 17H5l3 3"/>', cal:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>',
+  edit:'<path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="M13.5 8 16 10.5"/>', pinNew:'<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11Z"/><path d="M12 7v6M9 10h6"/>',
+};
+const ic = (n, s=18, w=2) => `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}" style="stroke-width:${w}">${ICONS[n]}</svg>`;
+const PER_KM = 0.221, W = 340, H = 200;
+const money = (n, d=2) => `<span class="num">${n.toFixed(d)}</span><span class="sar">ر.س</span>`;
+const km = n => Number(n).toLocaleString('en-US',{maximumFractionDigits:1});
+
+/* ---------- البيانات ---------- */
+const PLACES = [
+  { id:'home',   name:'المنزل',    ic:'home',   x:64,  y:146 },
+  { id:'work',   name:'العمل',     ic:'work',   x:282, y:56,  work:true, days:5 },
+  { id:'office', name:'المكتب',    ic:'work',   x:232, y:118, work:true, days:2 },
+  { id:'mall',   name:'السوق',     ic:'cart',   x:182, y:160 },
+  { id:'gym',    name:'النادي',    ic:'gym',    x:136, y:52 },
+  { id:'family', name:'بيت الأهل', ic:'people', x:300, y:168 },
+];
+const P = id => PLACES.find(p => p.id === id);
+/* المسارات: كل رحلة (جزء) باتجاهها، والسريع ذهاب وعودة */
+const ROUTES = [
+  { a:'home', b:'work',   go:[17,18,17,18,17,18,17,17,18], back:[18,18,19,18,18,19,18,18], rt:[36,35], month:14 },
+  { a:'home', b:'office', go:[12,12,13,12], back:[12,13,12], rt:[], month:5 },
+  { a:'work', b:'mall',   go:[6,6,7], back:[], rt:[], month:3 },
+  { a:'mall', b:'home',   go:[11,10,11], back:[], rt:[], month:3 },
+  { a:'home', b:'gym',    go:[8,8,9,8], back:[8,8,8], rt:[17], month:6 },
+  { a:'home', b:'family', go:[21], back:[21], rt:[], month:2 },
+];
+const avg = a => a.length ? a.reduce((s,x)=>s+x,0)/a.length : null;
+function rStats(r){
+  const g = avg(r.go), b = avg(r.back), rt = avg(r.rt);
+  const oneWay = g ?? b ?? (rt ? rt/2 : 0);
+  const n = r.go.length + r.back.length + r.rt.length;
+  const total = [...r.go, ...r.back, ...r.rt].reduce((s,x)=>s+x,0);
+  return { g, b, oneWay, n, totalKm: total, monthCost: total / n * r.month * PER_KM };
+}
+const S = { view:'section', period:'month', route:0, active:null, sheet:null, pad:'', pick:null, mode:'stops', last:null, editWork:true, editDays:2 };
+
+/* ---------- الخريطة (مبسّطة للنموذج) ---------- */
+function curve(a, b){
+  const mx=(a.x+b.x)/2, my=(a.y+b.y)/2, dx=b.x-a.x, dy=b.y-a.y;
+  const c1=[mx-dy*.2,my+dx*.2], c2=[mx+dy*.2,my-dx*.2];
+  const near=c=>Math.hypot(c[0]-W/2,c[1]-H/2); const [cx,cy]=near(c1)<=near(c2)?c1:c2;
+  return `M${a.x} ${a.y} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${b.x} ${b.y}`;
+}
+const BG = `<rect class="park" x="150" y="96" width="70" height="40" rx="10"/><rect class="blk" x="14" y="12" width="56" height="34" rx="6"/><rect class="blk" x="168" y="10" width="40" height="26" rx="6"/><rect class="blk" x="296" y="104" width="34" height="34" rx="6"/><rect class="blk" x="14" y="66" width="48" height="36" rx="6"/><rect class="blk" x="120" y="160" width="44" height="30" rx="6"/>
+  <path class="road" stroke-width="13" d="M-10 124 C 80 112, 170 150, 360 92"/><path class="road-c" d="M-10 124 C 80 112, 170 150, 360 92"/><path class="road" stroke-width="9" d="M98 -10 C 104 70, 78 150, 108 215"/><path class="road" stroke-width="9" d="M228 -10 C 236 70, 262 140, 248 215"/><path class="road" stroke-width="7" d="M-10 44 C 120 62, 220 30, 360 50"/>`;
+/* path: قائمة أماكن متتالية تُرسم أجزاء. next: جزء متقطع للمحطة الجاية (اختيار). */
+function mapSVG({ path = [], next = null, picked = null, numbered = false, car = null, tap = false } = {}){
+  let legs = '';
+  for (let i = 1; i < path.length; i++){ const d = curve(P(path[i-1]), P(path[i])); legs += `<path class="rt-base" d="${d}"/><path class="rt-draw" pathLength="1" d="${d}" style="animation-delay:${(i-1)*.35}s"/>` }
+  if (next && path.length && next !== path[path.length-1]) legs += `<path class="rt-next" d="${curve(P(path[path.length-1]), P(next))}"/>`;
+  let carSvg = '';
+  if (car){ const d = curve(P(car[0]), P(car[1])); carSvg = `<g><circle r="10" fill="var(--vehicle)" opacity=".22"/><circle r="5" fill="var(--vehicle)" stroke="#0a0a0c" stroke-width="2"/><animateMotion dur="3s" repeatCount="indefinite" path="${d}" keyPoints="0;1;1" keyTimes="0;.85;1" calcMode="linear"/></g>` }
+  const nodes = PLACES.map(p => {
+    const idx = path.indexOf(p.id), inPath = idx >= 0;
+    const cls = p.id === picked ? 'pick' : inPath ? 'sel' : (path.length ? 'dim' : '');
+    return `<g class="pl ${cls}" transform="translate(${p.x} ${p.y})" ${tap?`onclick="pickPlace('${p.id}')" style="cursor:pointer"`:''}>
+      <circle class="bg" r="14"/><svg class="i ic" x="-7.5" y="-7.5" width="15" height="15" viewBox="0 0 24 24" style="stroke-width:2">${ICONS[p.ic]}</svg>
+      ${p.work ? '<circle class="wk" cx="10" cy="-10" r="3.6"/>' : ''}
+      ${numbered && inPath ? `<circle cx="-11" cy="-11" r="6.5" fill="#fff"/><text class="num-tag" x="-11" y="-8">${idx+1}</text>` : ''}
+      <text y="26">${p.name}</text></g>`;
+  }).join('');
+  return `<div class="map"><svg viewBox="0 0 ${W} ${H}">${BG}${legs}${nodes}${carSvg}</svg></div>`;
+}
+const pairIco = (a, b) => `<div class="pair"><div class="ico ${P(a).work||a==='home'?'soft-v':'soft-n'}">${ic(P(a).ic,14)}</div><div class="ico ${P(b).work?'soft-c':'soft-n'}">${ic(P(b).ic,14)}</div></div>`;
+
+/* ---------- الرأس ---------- */
+function header(){
+  const back = `<button class="glass press" onclick="${S.view==='section'?'':S.view==='route'?"go('routes')":"go('section')"}">${ic('back',20)}</button>`;
+  let cap = '';
+  if (S.active && S.view === 'section'){
+    const a = S.active, last = a.stops[a.stops.length-1];
+    cap = `<div class="capsule"><span class="pulse"></span><span>مشوار جاري</span><span class="sep"></span><span class="meta">من ${P(last.id).name}</span><button class="act press" onclick="openArrive()">وصلت</button></div>`;
+  } else if (S.view === 'routes') cap = `<div class="capsule plain">مساراتي</div>`;
+  else if (S.view === 'route'){ const r = ROUTES[S.route]; cap = `<div class="capsule plain">${P(r.a).name} ↔ ${P(r.b).name}</div>` }
+  return `${back}${cap}<span style="width:40px"></span>`;
+}
+
+/* ---------- القسم ---------- */
+function workCards(){
+  return PLACES.filter(p => p.work).map((p, i) => {
+    const r = ROUTES.find(x => (x.a==='home'&&x.b===p.id)||(x.b==='home'&&x.a===p.id)), st = rStats(r);
+    const day = ((st.g ?? st.oneWay) + (st.b ?? st.oneWay)) * PER_KM, month = day * p.days * 52 / 12;
+    return `<button class="hero press rise" style="--i:${2+i};width:100%;text-align:right;margin-bottom:8px" onclick="openRoute(${ROUTES.indexOf(r)})">
+      <div style="display:flex;align-items:center;gap:12px">
+        <div class="ico soft-c">${ic('work',19,1.8)}</div>
+        <div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:600">${p.name}</div>
+          <div style="font-size:11px;color:var(--text-3);margin-top:2px">مكان عمل · <span class="num">${p.days}</span> ${p.days>2?'أيام':p.days===2?'يومين':'يوم'} بالأسبوع</div></div>
+        <div style="text-align:left"><div style="font:700 20px var(--font-num)">${day.toFixed(2)}<span class="sar">ر.س</span></div><div style="font-size:10.5px;color:var(--text-3)">باليوم</div></div>
+      </div>
+      <div style="display:flex;gap:14px;margin-top:12px;font-size:11.5px;color:var(--text-2)">
+        <span>ذهاب <b class="num" style="color:var(--text)">${km(st.g)}</b> كم</span><span>عودة <b class="num" style="color:var(--text)">${km(st.b)}</b> كم</span>
+        <span style="margin-right:auto">بالشهر <b class="num" style="color:var(--text)">${Math.round(month)}</b> ر.س</span></div>
+    </button>`;
+  }).join('');
+}
+function topRoutes(){
+  const list = ROUTES.map((r,i)=>({ r, i, st:rStats(r) })).sort((x,y)=>y.st.monthCost-x.st.monthCost).slice(0,3);
+  const max = list[0].st.monthCost;
+  return list.map(({r,i,st}) => `<button class="row press" onclick="openRoute(${i})">${pairIco(r.a,r.b)}
+    <div class="t"><b>${P(r.a).name} ↔ ${P(r.b).name}</b><small class="num">${r.month} مرة هالشهر · ${km(st.oneWay)} كم</small><div class="share"><i style="width:${st.monthCost/max*100}%"></i></div></div>
+    <div class="e"><div class="a">${money(st.monthCost)}</div></div></button>`).join('');
+}
+function sectionView(){
+  const total = ROUTES.reduce((s,r)=>s+rStats(r).monthCost,0);
+  return `<div class="rise" style="--i:0"><div class="big-title">صيانة السيارة</div><div class="sub-title">الممشى، الزيت، واستهلاك الوقود</div></div>
+  <div class="sec"><b>تكلفة المشاوير</b><small class="num">${PER_KM} ر.س/كم</small></div>
+  <div class="card rise" style="--i:1">
+    <div style="padding:12px 14px 8px;display:flex;justify-content:space-between;align-items:center"><div><b style="font-size:13.5px">أماكنك</b><div style="font-size:10.5px;color:var(--text-3)">النقطة الزرقاء الصغيرة = مكان عمل</div></div></div>
+    <div style="padding:0 10px 10px">${S.active ? mapSVG({ path:S.active.stops.map(s=>s.id), numbered:true }) : mapSVG({ path:['home','work'] })}</div>
+  </div>
+  ${S.active ? activeCard() : `<button class="btn primary press rise" style="--i:2;margin-top:10px" onclick="openStart()">${ic('play',16)} بدء مشوار</button>`}
+  <div class="sec"><b>أماكن العمل</b><small>اضغط للتفاصيل</small></div>
+  ${workCards()}
+  <div class="sec"><b>مساراتي</b><button class="press" onclick="go('routes')">الكل · <span class="num">${ROUTES.length}</span> ${ic('chevL',13)}</button></div>
+  <div class="hint rise" style="--i:4;margin:-2px 0 8px"><div class="ico sm soft-v">${ic('route',16)}</div><div style="flex:1">مشاوير هالشهر <b class="num">${total.toFixed(2)}</b> ر.س · الأعلى تكلفة:</div></div>
+  <div class="card rise" style="--i:5">${topRoutes()}</div>
+  <div class="sec"><b>آخر المشاوير</b><small>كل مشوار بمحطاته</small></div>
+  <div class="card rise" style="--i:6">
+    ${journeyRow('اليوم', ['home','work','mall','home'], [17,6,11])}
+    ${journeyRow('أمس', ['home','office','home'], [12,13])}
+    ${journeyRow('28 نوفمبر', ['home','gym','home'], [8,8])}
+  </div>`;
+}
+function journeyRow(date, stops, legs){
+  const t = legs.reduce((s,x)=>s+x,0);
+  return `<div class="row"><div class="ico soft-v">${ic('route',18,1.8)}</div>
+    <div class="t"><b style="font-size:13px">${stops.map(s=>P(s).name).join(' ← ')}</b><small class="num">${date} · ${legs.length} ${legs.length>2?'أجزاء':'جزأين'} · ${t} كم</small></div>
+    <div class="e"><div class="a">${money(t*PER_KM)}</div></div></div>`;
+}
+
+function activeCard(){
+  const a = S.active, stops = a.stops, n = stops.length;
+  const t = stops[n-1].km - stops[0].km;
+  return `<div class="hero rise" style="--i:2;margin-top:10px;border-color:color-mix(in srgb,var(--vehicle) 35%,transparent)">
+    <div style="display:flex;align-items:center;gap:12px"><div class="ico soft-v">${ic('route',19,1.8)}</div>
+      <div style="flex:1"><div style="font-size:15px;font-weight:600">مشوار جاري</div><div style="font-size:11px;color:var(--text-3)">${a.mode==='quick'?'سريع · خروج ورجوع':'بمحطات · كل وصول جزء بمساره'}</div></div>
+      <span class="badge soft-v"><span class="pulse" style="width:6px;height:6px"></span>جاري</span></div>
+    <div class="legs">
+      ${stops.map((s,i)=>`<div class="leg done"><div class="dot">${ic(P(s.id).ic,13)}</div><div class="st"><div><b>${P(s.id).name}</b><small>${i===0?'البداية':'وصلت'}</small></div><span>${s.km.toLocaleString('en-US')}${i?`<em>+${s.km-stops[i-1].km} كم</em>`:''}</span></div></div>
+        ${i>0?`<div class="legcost">${P(stops[i-1].id).name} ↔ ${P(s.id).name} · ${((s.km-stops[i-1].km)*PER_KM).toFixed(2)} ر.س</div>`:''}`).join('')}
+      <div class="leg now"><div class="dot">${ic('pinNew',13)}</div><div class="st"><div><b style="color:var(--vehicle)">${a.mode==='quick'?`الرجوع لـ${P(stops[0].id).name}`:'المحطة الجاية'}</b><small>${a.mode==='quick'?'سجّل العداد لما ترجع':'اضغط «وصلت» واختر المكان'}</small></div></div></div>
+    </div>
+    ${n>1?`<div class="hint" style="margin-top:12px"><div style="flex:1">حتى الآن <b class="num">${t}</b> كم · <b class="num">${n-1}</b> ${n-1>2?'أجزاء':n-1===2?'جزأين':'جزء'}</div><b class="num">${money(t*PER_KM)}</b></div>`:''}
+    <div class="btns">
+      <button class="btn primary press" onclick="openArrive()">${ic('flag',15)} وصلت</button>
+      <button class="btn ghost press" onclick="finish()" ${n<2?'disabled':''}>إنهاء</button>
+    </div>
+  </div>`;
+}
+
+/* ---------- مساراتي ---------- */
+function routesView(){
+  const list = ROUTES.map((r,i)=>({ r, i, st:rStats(r) })).sort((x,y)=>y.st.monthCost-x.st.monthCost);
+  const total = list.reduce((s,x)=>s+x.st.monthCost,0), max = list[0].st.monthCost;
+  const trips = ROUTES.reduce((s,r)=>s+r.month,0);
+  return `<div class="rise" style="--i:0"><div class="big-title">مساراتي</div><div class="sub-title">كل مسار بين مكانين له سجله وتكلفته</div></div>
+  <div class="hero rise" style="--i:1;margin-top:14px">
+    <div style="font-size:11.5px;color:var(--text-3)">مشاوير ${S.period==='month'?'هالشهر':S.period==='prev'?'الشهر الماضي':'كل الفترة'}</div>
+    <div style="font:700 36px var(--font-num);margin-top:4px;letter-spacing:-.03em">${total.toFixed(2)}<span class="sar" style="font-size:14px">ر.س</span></div>
+    <div style="display:flex;gap:14px;margin-top:6px;font-size:11.5px;color:var(--text-2)"><span><b class="num" style="color:var(--text)">${trips}</b> مشوار</span><span><b class="num" style="color:var(--text)">${ROUTES.length}</b> مسارات</span></div>
+  </div>
+  <div class="chips rise" style="--i:2;margin-top:14px">
+    ${[['month','هالشهر'],['prev','الشهر الماضي'],['all','الكل']].map(([k,t])=>`<button class="${S.period===k?'on':''}" onclick="S.period='${k}';render()">${t}</button>`).join('')}
+  </div>
+  <div class="card rise" style="--i:3">
+    ${list.map(({r,i,st}) => `<button class="row press" onclick="openRoute(${i})">${pairIco(r.a,r.b)}
+      <div class="t"><b>${P(r.a).name} ↔ ${P(r.b).name}${(r.a==='home'&&P(r.b).work)||(r.b==='home'&&P(r.a).work)?'<span class="badge soft-c">عمل</span>':''}</b>
+        <small class="num">${r.month} مرة · ${km(st.oneWay)} كم${st.g&&st.b?` · ذهاب ${km(st.g)} / عودة ${km(st.b)}`:''}</small>
+        <div class="share"><i style="width:${st.monthCost/max*100}%"></i></div></div>
+      <div class="e"><div class="a">${money(st.monthCost)}</div><div class="l">${Math.round(st.monthCost/total*100)}%</div></div></button>`).join('')}
+  </div>`;
+}
+
+/* ---------- سجل مسار ---------- */
+function routeView(){
+  const r = ROUTES[S.route], st = rStats(r), A = P(r.a), B = P(r.b);
+  const entries = [
+    ...r.go.map((k,i)=>({ dir:'go', k, d: 30 - i*2 })), ...r.back.map((k,i)=>({ dir:'back', k, d: 30 - i*2 })), ...r.rt.map((k,i)=>({ dir:'rt', k, d: 25 - i*3 })),
+  ].sort((x,y)=>y.d-x.d || (x.dir==='go'?-1:1));
+  const shown = entries.slice(0, 8);
+  const bars = entries.slice().reverse().slice(-14);
+  const mx = Math.max(...bars.map(b=>b.dir==='rt'?b.k/2:b.k)) * 1.15;
+  return `<div class="rise" style="--i:0;display:flex;align-items:center;gap:10px">${pairIco(r.a,r.b)}<div><div style="font-size:24px;font-weight:700">${A.name} ↔ ${B.name}</div><div class="sub-title num">${st.n} مرة مسجّلة${A.work||B.work?' · مسار عمل':''}</div></div></div>
+  <div class="rise" style="--i:1;margin-top:14px">${mapSVG({ path:[r.a, r.b], car:[r.a, r.b] })}</div>
+  <div class="tiles rise" style="--i:2;margin-top:10px">
+    <div class="tile"><div class="k">${ic(A.ic,13)} ${A.name} ← ${B.name}</div><div class="v">${st.g?money(st.g*PER_KM):'—'}</div><div class="s">${st.g?`${km(st.g)} كم · ${r.go.length} مرة`:'ما سجّلت هالاتجاه'}</div></div>
+    <div class="tile"><div class="k">${ic(B.ic,13)} ${B.name} ← ${A.name}</div><div class="v">${st.b?money(st.b*PER_KM):'—'}</div><div class="s">${st.b?`${km(st.b)} كم · ${r.back.length} مرة`:'ما سجّلت هالاتجاه'}</div></div>
+  </div>
+  <div class="hero rise" style="--i:3;margin-top:8px;display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+    <div><div style="font-size:10.5px;color:var(--text-3)">ذهاب وعودة</div><div style="font:700 17px var(--font-num);margin-top:3px">${(((st.g??st.oneWay)+(st.b??st.oneWay))*PER_KM).toFixed(2)}<span class="sar">ر.س</span></div></div>
+    <div><div style="font-size:10.5px;color:var(--text-3)">هالشهر</div><div style="font:700 17px var(--font-num);margin-top:3px">${st.monthCost.toFixed(2)}<span class="sar">ر.س</span></div></div>
+    <div><div style="font-size:10.5px;color:var(--text-3)">مرات هالشهر</div><div style="font:700 17px var(--font-num);margin-top:3px">${r.month}</div></div>
+  </div>
+  <div class="sec"><b>كل مرة</b><small>الأحدث يمين</small></div>
+  <div class="card rise" style="--i:4;padding:12px 14px">
+    <div class="bars" style="direction:rtl">${bars.reverse().map(b=>`<div class="b ${b.dir==='back'?'back':''}" style="height:${(b.dir==='rt'?b.k/2:b.k)/mx*100}%"></div>`).join('')}</div>
+    <div class="legend"><span><i style="background:color-mix(in srgb,var(--vehicle) 55%,transparent)"></i>${A.name} ← ${B.name}</span><span><i style="background:color-mix(in srgb,var(--commit) 55%,transparent)"></i>${B.name} ← ${A.name}</span></div>
+  </div>
+  <div class="sec"><b>السجل</b><small class="num">${entries.length} مرة</small></div>
+  <div class="card rise" style="--i:5">
+    ${shown.map(e => `<div class="row"><span class="dir">${e.dir==='rt'?ic('swap',11):e.dir==='go'?ic('chevL',11,2.6):ic('back',11,2.6)}</span>
+      <div class="t"><b style="font-size:13px">${e.dir==='go'?`${A.name} ← ${B.name}`:e.dir==='back'?`${B.name} ← ${A.name}`:'ذهاب وعودة (سريع)'}</b><small class="num">${e.d} نوفمبر · ${e.k} كم</small></div>
+      <div class="e"><div class="a">${money(e.k*PER_KM)}</div><div class="l">${(e.k/11.8).toFixed(1)} لتر</div></div></div>`).join('')}
+  </div>
+  <div class="hint rise" style="--i:6"><div class="ico sm soft-n">${ic('info',16)}</div><div style="flex:1">اضغط أي مرة: <b>استبعاد من المتوسط</b> أو حذف مع تراجع.</div></div>`;
+}
+
+/* ---------- الأوراق ---------- */
+function padHtml(label, disabled, icon='check'){
+  return `<div class="pad">${[1,2,3,4,5,6,7,8,9].map((d,i)=>`<button style="grid-column:${i%3+1};grid-row:${Math.floor(i/3)+1}" onclick="key('${d}')">${d}</button>`).join('')}
+    <button class="del" onclick="key('del')">${ic('del',22,1.8)}</button>
+    <button class="go" ${disabled?'disabled':''} onclick="submit()">${ic(icon,20,2.6)}<span>${label}</span></button>
+    <button style="grid-column:1;grid-row:4" onclick="key('clr')"><span style="font:600 12px var(--font-sans);color:var(--text-3)">مسح</span></button>
+    <button style="grid-column:2/span 2;grid-row:4" onclick="key('0')">0</button></div>`;
+}
+function readout(label){ const v = Number(S.pad||0); return `<div class="readout"><div class="lbl">${label}</div><div class="val"><b>${v?v.toLocaleString('en-US'):'0'}</b><span>كم</span></div></div>` }
+function startSheet(){
+  return `<h3>بدء مشوار</h3><div class="lead">من وين بتبدأ؟ والمحطات تختارها وأنت توصل</div>
+    <div class="pickrow">${PLACES.map(p=>`<button class="press ${S.pick===p.id?'on':''}" onclick="pickPlace('${p.id}')">${ic(p.ic,14)}${p.name}</button>`).join('')}</div>
+    <div style="margin-top:10px">${mapSVG({ picked:S.pick, tap:true })}</div>
+    <div class="modes">
+      <button class="mode ${S.mode==='stops'?'on':''}" onclick="S.mode='stops';renderSheet()"><b>بمحطات <i></i></b><small>كل وصول لمكان جزء بسجل مساره</small></button>
+      <button class="mode ${S.mode==='quick'?'on':''}" onclick="S.mode='quick';renderSheet()"><b>سريع <i></i></b><small>قراءتين: خروج ورجوع لنفس المكان</small></button>
+    </div>
+    ${readout('قراءة العداد الحين')}
+    <div class="live"><span class="pill">آخر قراءة 45,248</span></div>
+    ${padHtml('بدء المشوار', !S.pick, 'play')}`;
+}
+function arriveSheet(){
+  const a = S.active, last = a.stops[a.stops.length-1], v = Number(S.pad||0), d = v - last.km;
+  const quick = a.mode === 'quick';
+  const to = quick ? a.stops[0].id : S.pick;
+  return `<h3>${quick?`الرجوع لـ${P(a.stops[0].id).name}`:'وصلت وين؟'}</h3><div class="lead">${quick?'سجّل العداد':'اختر المكان من الخريطة أو الشريط، وسجّل العداد'}</div>
+    ${quick?'':`<div class="pickrow">${PLACES.filter(p=>p.id!==last.id).map(p=>`<button class="press ${S.pick===p.id?'on':''}" onclick="pickPlace('${p.id}')">${ic(p.ic,14)}${p.name}</button>`).join('')}<button class="press">${ic('plus',14,2.4)} مكان جديد</button></div>`}
+    <div style="margin-top:10px">${mapSVG({ path:a.stops.map(s=>s.id), next:to, picked:to, numbered:true, tap:!quick })}</div>
+    ${readout('قراءة العداد')}
+    <div class="live">${to && d>0 ? `<span class="pill good">${P(last.id).name} ← ${P(to).name} · +${d} كم</span><span class="pill num">${(d*PER_KM).toFixed(2)} ر.س</span>` : `<span class="pill">القراءة السابقة ${last.km.toLocaleString('en-US')}</span>`}</div>
+    ${padHtml(quick?'إنهاء':'حفظ', !to || d<=0)}`;
+}
+function doneSheet(){
+  const j = S.last, legs = [];
+  for (let i = 1; i < j.stops.length; i++) legs.push({ a:j.stops[i-1].id, b:j.stops[i].id, k:j.stops[i].km-j.stops[i-1].km });
+  const t = legs.reduce((s,l)=>s+l.k,0);
+  return `<h3>انتهى المشوار</h3><div class="lead num">${t} كم · ${legs.length} ${legs.length>2?'أجزاء':legs.length===2?'جزأين':'جزء'} · ${(t/11.8).toFixed(1)} لتر تقريبًا</div>
+    <div style="text-align:center;margin:14px 0 6px"><b style="font:700 44px var(--font-num)">${(t*PER_KM).toFixed(2)}</b><span class="sar" style="font-size:15px">ر.س</span></div>
+    <div style="margin-top:6px">${mapSVG({ path:j.stops.map(s=>s.id), numbered:true })}</div>
+    <div class="card" style="margin-top:10px">
+      ${legs.map(l=>`<div class="row">${pairIco(l.a,l.b)}<div class="t"><b style="font-size:13px">${P(l.a).name} ← ${P(l.b).name}</b><small class="num">${l.k} كم · ينحفظ بسجل «${P(l.a).name} ↔ ${P(l.b).name}»</small></div><div class="e"><div class="a">${money(l.k*PER_KM)}</div></div></div>`).join('')}
+    </div>
+    <button class="btn primary press" style="margin-top:14px" onclick="closeSheet()">تم</button>
+    <div style="font-size:11px;color:var(--text-3);text-align:center;margin-top:10px;line-height:1.8">للتقدير فقط · ما يُسجَّل مصروف لأن البنزين محسوب من التعبئات</div>`;
+}
+function workSheet(){
+  return `<h3>تعديل المكان</h3><div class="lead">المكتب</div>
+    <div class="name-in">المكتب</div>
+    <div style="margin-top:10px">${mapSVG({ picked:'office' })}</div>
+    <div class="card" style="margin-top:12px">
+      <div class="row"><div class="ico sm soft-c">${ic('work',16)}</div><div class="t"><b>مكان عمل</b><small>يظهر ببطاقة أماكن العمل بتكلفة يوم وشهر</small></div><button class="toggle ${S.editWork?'on':''}" onclick="S.editWork=!S.editWork;renderSheet()"></button></div>
+      ${S.editWork?`<div class="row"><div class="ico sm soft-n">${ic('cal',16)}</div><div class="t"><b>أيام الدوام فيه بالأسبوع</b><small>للتقدير الشهري لهالمكان</small></div>
+        <div class="stepper"><button onclick="S.editDays=Math.max(1,S.editDays-1);renderSheet()">${ic('minus',13,2.6)}</button><b>${S.editDays}</b><button onclick="S.editDays=Math.min(7,S.editDays+1);renderSheet()">${ic('plus',13,2.6)}</button></div></div>`:''}
+    </div>
+    <button class="btn primary press" style="margin-top:14px" onclick="closeSheet()">${ic('check',16,2.6)} حفظ</button>`;
+}
+
+/* ---------- التفاعل ---------- */
+function go(v){ S.view = v; S.sheet = null; render(true) }
+function openRoute(i){ S.route = i; go('route') }
+function openStart(){ S.pick = 'home'; S.pad = '45248'; S.sheet = 'start'; renderSheet() }
+function openArrive(){ const a = S.active; S.pick = null; S.pad = String(a.stops[a.stops.length-1].km); S.sheet = 'arrive'; renderSheet() }
+function pickPlace(id){ S.pick = id; renderSheet() }
+function closeSheet(){ S.sheet = null; render() }
+function key(k){ if (k==='del') S.pad = S.pad.slice(0,-1); else if (k==='clr') S.pad = ''; else if (S.pad.length<7) S.pad += k; renderSheet() }
+function submit(){
+  const v = Number(S.pad);
+  if (S.sheet === 'start'){ S.active = { mode:S.mode, stops:[{ id:S.pick, km:v }] }; S.sheet = null; S.view = 'section'; render(true); return }
+  if (S.sheet === 'arrive'){
+    const a = S.active, to = a.mode === 'quick' ? a.stops[0].id : S.pick;
+    a.stops.push({ id:to, km:v });
+    if (a.mode === 'quick'){ finish(); return }
+    S.sheet = null; render(); return;
+  }
+}
+function finish(){ S.last = S.active; S.active = null; S.sheet = 'done'; render() }
+
+function renderSheet(){
+  const host = document.getElementById('sheetHost');
+  if (!S.sheet){ host.innerHTML = ''; host.dataset.k = ''; panel(); return }
+  const body = { start:startSheet, arrive:arriveSheet, done:doneSheet, work:workSheet }[S.sheet]();
+  const ex = host.querySelector('.sheet');
+  if (ex && host.dataset.k === S.sheet){ const st = ex.scrollTop; ex.innerHTML = `<div class="handle"></div>${body}`; ex.scrollTop = st }
+  else { host.innerHTML = `<div class="sheet-wrap"><div class="scrim" onclick="closeSheet()"></div><div class="sheet"><div class="handle"></div>${body}</div></div>`; host.dataset.k = S.sheet }
+  panel();
+}
+function render(reset){
+  const sc = document.getElementById('scroll');
+  document.getElementById('hdr').innerHTML = header();
+  sc.innerHTML = S.view === 'routes' ? routesView() : S.view === 'route' ? routeView() : sectionView();
+  sc.classList.toggle('anim', !!reset); if (reset) sc.scrollTop = 0;
+  renderSheet();
+}
+
+/* ---------- لوحة المعاينة ---------- */
+const VIEWS = [['section','القسم'],['routes','مساراتي'],['route','سجل مسار'],['start','بدء مشوار'],['active','مشوار جاري'],['arrive','وصلت'],['done','النتيجة'],['work','مكان عمل']];
+const DESC = {
+  section:'القسم: الخريطة، زر «بدء مشوار»، <b>بطاقة لكل مكان عمل</b> (العمل والمكتب) بتكلفة اليوم والشهر، أعلى 3 مسارات تكلفة هالشهر، وآخر المشاوير بمحطاتها.',
+  routes:'<b>مساراتي:</b> كل مسار بين مكانين بسجل واحد للاتجاهين، مرتبة بالأعلى تكلفة، مع نصيب كل مسار وفترة (هالشهر، الشهر الماضي، الكل).',
+  route:'<b>سجل المسار:</b> الخريطة بالمسار وحده، الذهاب والعودة كل واحد بمتوسطه، ذهاب وعودة ومجموع الشهر، رسم كل مرة، والسجل.',
+  start:'بدء مشوار: تختار مكان البداية فقط. «بمحطات» (الافتراضي): كل وصول جزء بمساره. «سريع»: قراءتين لنفس المكان.',
+  active:'المشوار الجاري: المحطات مرقّمة على الخريطة، وتحت كل جزء تكلفته واسم مساره. «وصلت» للمحطة الجاية، و«إنهاء» لما تخلص.',
+  arrive:'وصلت: اختر المكان (الخريطة أو الشريط)، يترسم الجزء الجاي متقطع، وتطلع المسافة والتكلفة مباشرة.',
+  done:'النتيجة: مجموع المشوار، وكل جزء وين انحفظ (بسجل أي مسار).',
+  work:'تعديل المكان: مفتاح <b>«مكان عمل»</b> وأيام الدوام فيه بالأسبوع. أكثر من مكان عمل مسموح.',
+};
+function preview(v){
+  S.sheet = null; S.view = ['routes','route'].includes(v) ? v : 'section';
+  if (v === 'section' || v === 'start' || v === 'work' || v === 'routes' || v === 'route') S.active = null;
+  if (['active','arrive'].includes(v)) S.active = { mode:'stops', stops:[{id:'home',km:45248},{id:'work',km:45265}] };
+  if (v === 'route') S.route = 0;
+  render(true);
+  if (v === 'start') openStart();
+  if (v === 'arrive'){ openArrive(); S.pick = 'mall'; S.pad = '45271'; renderSheet() }
+  if (v === 'done'){ S.last = { stops:[{id:'home',km:45248},{id:'work',km:45265},{id:'mall',km:45271},{id:'home',km:45282}] }; S.sheet = 'done'; renderSheet() }
+  if (v === 'work'){ S.sheet = 'work'; renderSheet() }
+}
+function cur(){
+  if (S.sheet) return { start:'start', arrive:'arrive', done:'done', work:'work' }[S.sheet];
+  if (S.view !== 'section') return S.view;
+  return S.active ? 'active' : 'section';
+}
+function panel(){
+  const c = cur();
+  document.getElementById('views').innerHTML = VIEWS.map(([k,t],i)=>`<button class="${k===c?'on':''}" onclick="preview('${k}')"><b>${i+1}</b>${t}</button>`).join('');
+  document.getElementById('desc').innerHTML = DESC[c];
+}
+render(true);
+</script>
+</body>
+</html>
