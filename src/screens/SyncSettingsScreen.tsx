@@ -82,6 +82,12 @@ const LockIcon = ({ size = 12 }: { size?: number }) => (
     <path d="M8 10V7a4 4 0 0 1 8 0v3" />
   </Svg>
 )
+const MonitorIcon = () => (
+  <Svg size={22} strokeWidth={1.8}>
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <path d="M8 20h8M12 16v4" />
+  </Svg>
+)
 const RefreshIcon = ({ size = 12 }: { size?: number }) => (
   <Svg size={size} strokeWidth={2.2}>
     <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4" />
@@ -389,6 +395,23 @@ export function SyncSettingsScreen() {
       </div>
 
       <SyncUpgradeCard className="qb-rise mt-4" />
+
+      {configured && (
+        <button
+          onClick={() => navigate('/sync-settings/link-computer')}
+          className="qb-press qb-card qb-rise mt-3 flex w-full items-center gap-3.5 p-4 text-right"
+          style={rise(1)}
+        >
+          <div className="flex flex-shrink-0 items-center justify-center rounded-[14px]" style={{ width: 44, height: 44, background: 'rgba(255,255,255,0.06)', color: 'var(--color-text)' }}>
+            <MonitorIcon />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] font-semibold">اعرض بياناتك على الكمبيوتر</div>
+            <div className="mt-0.5 text-[11.5px] leading-relaxed text-[var(--color-text-3)]">لوحة كاملة للتحليل والنصائح، للعرض فقط. تربطها برمز QR.</div>
+          </div>
+          <ChevronStart />
+        </button>
+      )}
 
       {/* قبل الربط: المعالج خطوة بخطوة (الرمز والكود جاهزين)، والحقول تحت للربط اليدوي. */}
       {!configured && (

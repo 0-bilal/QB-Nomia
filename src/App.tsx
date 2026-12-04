@@ -27,6 +27,7 @@ import { PersonDetailScreen } from './screens/loans/PersonDetailScreen'
 import { AddLoanScreen } from './screens/loans/AddLoanScreen'
 import { SalaryAdvanceFormScreen, StoreDebtFormScreen, StoreDebtPaymentScreen, ViolationEditScreen } from './screens/loans/DebtFormScreens'
 import { SyncSettingsScreen } from './screens/SyncSettingsScreen'
+import { LinkComputerScreen } from './screens/LinkComputerScreen'
 import { ReportsScreen } from './screens/ReportsScreen'
 import { ComparisonsScreen } from './screens/ComparisonsScreen'
 import { ExportReportScreen } from './screens/ExportReportScreen'
@@ -117,6 +118,7 @@ export default function App() {
         <Route path="sync-settings" element={<SyncSettingsScreen />} />
         <Route path="sync-settings/setup" element={<BackupWizardScreen />} />
         <Route path="sync-settings/upgrade" element={<SyncUpgradeScreen />} />
+        <Route path="sync-settings/link-computer" element={<LinkComputerScreen />} />
         <Route path="business" element={<BusinessScreen />} />
         <Route path="business/new" element={<BusinessClientFormScreen />} />
         <Route path="business/:id" element={<BusinessClientScreen />} />
