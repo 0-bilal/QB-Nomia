@@ -18,7 +18,7 @@ import { TotalAccountsSheet } from '../components/TotalAccountsSheet'
 import { FloatingHeaderRow, FLOATING_ROW_OFFSET } from '../components/TabHeader'
 import { useScrolledPast } from '../hooks/useScrolledPast'
 import { QuickSyncButton } from '../components/QuickSyncButton'
-import { HomeShortcutButton } from '../components/HomeShortcutButton'
+import { HomeShortcutButton, useHomeShortcut } from '../components/HomeShortcutButton'
 import { BalanceCapsule, GroupedActivity, InsightsStrip, UpcomingList, type Insight } from '../components/HomeSections'
 import { daysBetween, daysLeftLabel, localIso, upcomingItems, type UpcomingItem } from '../lib/homeFeed'
 import { clientViews } from '../lib/business'
@@ -194,6 +194,9 @@ export function HomeScreen() {
   const swipeFor = useActivitySwipe()
   const [hidden, setHidden] = useState(getHideBalancesDefault)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const shortcut = useHomeShortcut()
+  // الزر باليسار: الأزرار تصل للمنتصف، فكبسولة العنوان تنتقل لليمين الفاضي.
+  const shortcutOnLeft = shortcut.item !== null && shortcut.position !== 'right'
   const [totalSheetOpen, setTotalSheetOpen] = useState(false)
   const [greetingRef, greetingPast] = useScrolledPast<HTMLDivElement>(FLOATING_ROW_OFFSET)
   // نهاية قسم الرصيد — بعد تمريره تظهر كبسولة الرصيد تحت صف الأزرار.
@@ -359,9 +362,12 @@ export function HomeScreen() {
       <FloatingHeaderRow
         title="الرئيسية"
         visible={greetingPast}
-        start={<HomeShortcutButton />}
+        titleSide={shortcutOnLeft}
+        start={shortcut.item && shortcut.position === 'right' ? <HomeShortcutButton item={shortcut.item} /> : undefined}
         end={
           <>
+            {shortcutOnLeft && shortcut.item && <HomeShortcutButton item={shortcut.item} />}
+            {shortcutOnLeft && shortcut.position === 'apart' && <span aria-hidden="true" className="w-2 flex-shrink-0" />}
             <QuickSyncButton />
             <NotificationBellButton notifications={notifications} onClick={() => setNotificationsOpen(true)} />
             <EyeToggleButton hidden={hidden} onToggle={() => setHidden((h) => !h)} />

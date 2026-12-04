@@ -9,13 +9,14 @@ export const FLOATING_ROW_OFFSET = 60
  * صف عائم يلتصق أعلى حاوية التمرير بارتفاع صفر: الأزرار تطفو بمكانها، وكبسولة العنوان تظهر بالمنتصف بعد التمرير.
  * `start` بجهة البداية (يمين بالعربي)، `end` بالجهة المقابلة.
  */
-export function FloatingHeaderRow({ title, visible, start, end }: { title: string; visible: boolean; start?: ReactNode; end?: ReactNode }) {
+/** titleSide: كبسولة العنوان باليمين بدل المنتصف (لما أزرار اليسار تصل للمنتصف). */
+export function FloatingHeaderRow({ title, visible, start, end, titleSide = false }: { title: string; visible: boolean; start?: ReactNode; end?: ReactNode; titleSide?: boolean }) {
   return (
     <div className="sticky top-0 z-30 -mx-5 h-0">
       <div data-floating-chrome className="relative flex items-center justify-between gap-2 px-5" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)', height: 'calc(env(safe-area-inset-top, 0px) + 52px)' }}>
         <div className="relative z-20 flex items-center gap-2">{start}</div>
         <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top, 0px) + 12px)', height: 40 }}>
-          <FloatingTitle title={title} visible={visible} />
+          <FloatingTitle title={title} visible={visible} align={titleSide ? 'right' : 'center'} />
         </div>
         <div className="relative z-20 flex items-center gap-2">{end}</div>
       </div>

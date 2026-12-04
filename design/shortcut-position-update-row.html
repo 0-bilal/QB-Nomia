@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>موضع زر الوصول السريع + صف التحديث في المزيد</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#050506; --surface:#121215; --surface-el:#1a1a1f; --surface-hi:#24242a;
+    --border:rgba(255,255,255,.07); --border-strong:rgba(255,255,255,.13);
+    --accent:#f4f4f6; --on-accent:#0a0a0c; --accent-soft:rgba(244,244,246,.1);
+    --text:#f4f4f6; --text-2:#a1a1ad; --text-3:#62626d; --income:#3ee08f; --sub:#ffbf47;
+    --sans:'Readex Pro',system-ui,sans-serif; --num:'Inter',system-ui,sans-serif;
+    --ease:cubic-bezier(.22,1,.36,1); --spring:cubic-bezier(.34,1.56,.64,1);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:#000}
+  body{font-family:var(--sans);color:var(--text);padding:18px 0 60px}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+  .num{font-family:var(--num);font-variant-numeric:tabular-nums}
+  .press{transition:transform .15s var(--ease)}.press:active{transform:scale(.95)}
+  .stage{display:flex;flex-wrap:wrap;justify-content:center;gap:28px;padding:0 12px}
+  .col{display:flex;flex-direction:column;align-items:center;gap:10px}
+  .cap-title{font-size:12.5px;color:#8a8a95;font-weight:600}.cap-title b{color:#d6d6dc}
+  .phone{width:390px;max-width:100%;height:844px;background:var(--bg);border-radius:44px;border:1px solid #1d1d22;overflow:hidden;position:relative}
+  .scroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:0 20px 120px}
+  .scroll::-webkit-scrollbar{display:none}
+  .aurora{position:absolute;top:-120px;left:-60px;right:-60px;height:360px;background:radial-gradient(50% 60% at 70% 40%,rgba(139,123,255,.14),transparent 70%);pointer-events:none}
+  .sect{font-size:13px;font-weight:600;color:var(--text-2);margin:22px 4px 14px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px 8px}
+  .apptile{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .apptile i{width:60px;height:60px;border-radius:20px;display:grid;place-items:center;border:1px solid var(--border);background:linear-gradient(160deg,var(--surface-hi),var(--surface));box-shadow:inset 0 1px 0 rgba(255,255,255,.06);position:relative}
+  .apptile span{font-size:11.5px;font-weight:500;color:var(--text-2);min-height:30px}
+  .badge-dot{position:absolute;top:-3px;left:-3px;width:13px;height:13px;border-radius:50%;background:var(--income);border:2.5px solid var(--bg)}
+  .list{background:var(--surface);border:1px solid var(--border);border-radius:22px}
+  .li{display:flex;align-items:center;gap:12px;padding:14px;width:100%;text-align:right}
+  .li .ic{width:40px;height:40px;border-radius:14px;background:var(--surface-hi);display:grid;place-items:center;flex-shrink:0;position:relative}
+  .li .t{font-size:13.5px;font-weight:600}
+  .li .d{font-size:11.5px;color:var(--text-3)}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:99px;font-size:11px;font-weight:700;margin-top:4px;background:color-mix(in srgb,var(--income) 15%,transparent);color:var(--income)}
+  .chip i{width:6px;height:6px;border-radius:50%;background:var(--income)}
+  .grow{flex:1;min-width:0}
+  .chev{color:var(--text-3)}
+  .lbl-sm{font-size:11px;color:#6d6d78;text-align:center;margin-top:8px}
+  .toggle-st{display:flex;gap:6px;justify-content:center;margin-top:10px}
+  .toggle-st button{font-size:11px;padding:6px 10px;border-radius:99px;background:#16161a;border:1px solid #222228;color:#9a9aa5;font-weight:600}
+  .toggle-st button.on{background:#f4f4f6;color:#0a0a0c}
+
+  /* الرئيسية */
+  .hrow{position:absolute;top:0;left:0;right:0;height:64px;padding:12px 20px 0;display:flex;align-items:center;justify-content:space-between;z-index:20}
+  .cluster{display:flex;align-items:center;gap:8px;z-index:2;transition:gap .3s var(--spring)}
+  .gb{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(24,24,28,.62);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(20px);box-shadow:inset 0 1px 0 rgba(255,255,255,.08);flex-shrink:0;color:var(--text-2);position:relative}
+  .gb.me{color:var(--text);animation:pop .42s var(--spring) both}
+  .gap{width:14px;flex-shrink:0}
+  @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+  .ftitle{position:absolute;top:32px;opacity:0;transition:opacity .22s ease,left .42s var(--spring),right .42s var(--spring),transform .42s var(--spring);pointer-events:none;z-index:1}
+  .ftitle.on{opacity:1}
+  .ftitle span{display:block;padding:8px 16px;border-radius:99px;background:rgba(28,28,33,.82);border:1px solid var(--border-strong);font-size:13.5px;font-weight:700;white-space:nowrap}
+  .ftitle.mid{left:50%;transform:translate(-50%,-50%)}
+  .ftitle.side{left:calc(100% - 20px);transform:translate(-100%,-50%)}
+  .greet{padding-top:72px;margin-bottom:18px;display:flex;gap:10px;align-items:center}
+  .logo{width:38px;height:38px;border-radius:50%;background:#8b7bff;display:grid;place-items:center;font-weight:700}
+  .ph{height:64px;border-radius:20px;background:var(--surface);border:1px solid var(--border);margin-bottom:10px}
+
+  /* الإعدادات */
+  .big{font-size:28px;font-weight:600;padding-top:72px;margin-bottom:20px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:16px;margin-bottom:14px}
+  .row{display:flex;align-items:center;gap:12px}
+  .ib{width:38px;height:38px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;flex-shrink:0}
+  .plbl{margin-top:14px;font-size:11px;color:var(--text-3);font-weight:600}
+  .preview{margin-top:6px;border-radius:16px;background:var(--bg);border:1px solid var(--border);height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 10px}
+  .preview .gb{width:34px;height:34px}
+  .preview .gb svg{transform:scale(.85)}
+  .preview .gb.me{box-shadow:0 0 0 1.5px var(--accent)}
+  .preview .gap{width:10px}
+  .seg{position:relative;display:flex;border-radius:99px;border:1px solid var(--border);background:var(--surface);padding:4px;margin-top:8px}
+  .seg .ind{position:absolute;top:4px;bottom:4px;width:calc((100% - 8px)/3);border-radius:99px;background:var(--accent);transition:right .38s var(--spring)}
+  .seg button{position:relative;z-index:1;flex:1;padding:9px 0;font-size:12px;font-weight:600;color:var(--text-2);transition:color .2s}
+  .seg button.on{color:#0a0a0c}
+  .choice{margin-top:12px;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--border)}
+  .choice .tile{width:36px;height:36px;border-radius:12px;background:var(--accent);color:var(--on-accent);display:grid;place-items:center}
+
+  .notes{width:min(1240px,100%);margin:26px auto 0;padding:0 12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+  .note{background:#0e0e11;border:1px solid #1f1f24;border-radius:18px;padding:14px 16px;font-size:12.5px;line-height:1.85;color:#a8a8b2}
+  .note h5{font-size:13px;color:#e6e6ea;margin-bottom:6px}.note b{color:#e6e6ea}
+  .note ul{padding-inline-start:18px}
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <!-- 1. المزيد: قسم النظام -->
+  <div class="col">
+    <div class="cap-title"><b>1 · المزيد — قسم «النظام»</b></div>
+    <div class="phone">
+      <div class="aurora"></div>
+      <div class="scroll">
+        <div style="padding-top:72px"><div style="font-size:30px;font-weight:600">المزيد</div></div>
+        <div class="sect">شجرة العلاقات <span style="color:var(--text-3);font-weight:500">(للمقارنة)</span></div>
+        <div class="list"><div class="li"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"/><circle cx="5" cy="19.5" r="2"/><circle cx="12" cy="19.5" r="2"/><circle cx="19" cy="19.5" r="2"/><path d="M12 6.5v11M12 11c-5 0-7 2-7 6.5M12 11c5 0 7 2 7 6.5"/></svg></span><div class="grow"><div class="t">شجرة المصاريف</div><div class="d">كل شهر: اللي دخل ووين راح</div></div><svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="15,6 9,12 15,18"/></svg></div></div>
+
+        <div class="sect">النظام</div>
+        <div class="grid">
+          <div class="apptile"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg></i><span>الإعدادات</span></div>
+          <div class="apptile"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 19 6v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z"/><path d="M9.3 12 11 13.7 15 9.5"/></svg></i><span>الأمان</span></div>
+          <div class="apptile"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M17.5 19a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.4-1.8A4 4 0 0 0 6.5 16"/><path d="M12 12v6M9.5 15.5 12 18l2.5-2.5"/></svg></i><span>مزامنة</span></div>
+          <div class="apptile"><i><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16.5"/><circle cx="12" cy="7.7" r=".9" fill="currentColor" stroke="none"/></svg></i><span>حول</span></div>
+        </div>
+        <div class="list" style="margin-top:14px">
+          <button class="li press">
+            <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11A8 8 0 0 0 6.3 6.3L4 8.6"/><path d="M4 4v4.6h4.6"/><path d="M4 13a8 8 0 0 0 13.7 4.7L20 15.4"/><path d="M20 20v-4.6h-4.6"/></svg><span class="badge-dot" id="updDot"></span></span>
+            <div class="grow"><div class="t">تحديث التطبيق</div><div id="updSub"></div></div>
+            <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="15,6 9,12 15,18"/></svg>
+          </button>
+        </div>
+        <div class="toggle-st" id="updToggle"><button data-v="1" class="on">فيه تحديث</button><button data-v="0">ما فيه تحديث</button></div>
+        <div class="lbl-sm">الأربعة تبقى شبكة، و«تحديث» صار صف بعرض الشاشة تحتها مثل «شجرة المصاريف».</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. الإعدادات: اختيار الموضع -->
+  <div class="col">
+    <div class="cap-title"><b>2 · الإعدادات — موضع الزر</b> (جرّب الخيارات)</div>
+    <div class="phone">
+      <div class="aurora"></div>
+      <div class="scroll">
+        <div class="big">الإعدادات</div>
+        <div class="sect" style="margin-top:0">الشاشة الرئيسية</div>
+        <div class="card">
+          <div class="row">
+            <div class="ib"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/></svg></div>
+            <div><div style="font-size:14px;font-weight:500">زر الوصول السريع</div><div style="font-size:11.5px;color:var(--text-3)">زر بأعلى الرئيسية يفتح الشاشة اللي تختارها من «المزيد» بضغطة</div></div>
+          </div>
+          <div class="plbl">معاينة أعلى الرئيسية</div>
+          <div class="preview" id="preview"></div>
+          <div class="plbl">مكان الزر</div>
+          <div class="seg" id="seg">
+            <span class="ind" id="ind"></span>
+            <button data-v="right">يمين</button>
+            <button data-v="group">مع المجموعة</button>
+            <button data-v="apart">يسار منفصل</button>
+          </div>
+          <div class="choice">
+            <span class="tile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7.5 7.5h9"/></svg></span>
+            <span style="flex:1"><span style="display:block;font-size:13.5px;font-weight:600">الآلة الحاسبة</span><span style="display:block;font-size:11px;color:var(--text-3)">يفتح بضغطة من الرئيسية</span></span>
+            <span style="font-size:12px;font-weight:600">تغيير ›</span>
+          </div>
+        </div>
+        <div class="lbl-sm">«مكان الزر» يظهر فقط بعد اختيار شاشة.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. الرئيسية -->
+  <div class="col">
+    <div class="cap-title"><b>3 · الرئيسية</b> — مرّر لتشوف كبسولة العنوان</div>
+    <div class="phone">
+      <div class="aurora"></div>
+      <div class="hrow">
+        <div class="cluster" id="startSlot"></div>
+        <div class="ftitle mid" id="ftitle"><span>الرئيسية</span></div>
+        <div class="cluster" id="endSlot"></div>
+      </div>
+      <div class="scroll" id="homeScroll">
+        <div class="greet"><div class="logo">ت</div><div><div style="font-size:18px;font-weight:600">صباح الخير</div><div style="font-size:11.5px;color:var(--text-3)">الأرقام توضيحية</div></div></div>
+        <div class="ph" style="height:150px"></div>
+        <div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div><div class="ph"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <div class="note">
+    <h5>الخيارات الثلاثة</h5>
+    <ul>
+      <li><b>يمين:</b> لحاله بالزاوية اليمنى، مثل الحين، وهو الافتراضي.</li>
+      <li><b>يسار مع المجموعة:</b> رابع زر جنب المزامنة، بنفس المسافة بين الأزرار.</li>
+      <li><b>يسار منفصل:</b> باليسار جنب المجموعة، لكن بينه وبينها مسافة أكبر، عشان يبان إنه زر مستقل.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h5>كبسولة «الرئيسية» عند التمرير</h5>
+    <ul>
+      <li>في «يمين» تبقى بالمنتصف مثل الحين.</li>
+      <li>في خياري اليسار، الأزرار الأربعة تصل للمنتصف، فالكبسولة تنتقل للجهة اليمنى الفاضية حتى ما تتداخل معها.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h5>صف التحديث</h5>
+    <ul>
+      <li>العنوان «تحديث التطبيق»، وتحته رقم الإصدار الحالي.</li>
+      <li>لو فيه تحديث: كبسولة خضراء «يتوفر تحديث» مكان الرقم، والنقطة الخضراء على الأيقونة تبقى.</li>
+      <li>الضغط يفتح نفس ورقة التحديث الحالية.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const ICON = {
+  sync:'<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>',
+  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 4 1.5 5.5 2 6.5H4c.5-1 2-2.5 2-6.5Z"/><path d="M10 19a2 2 0 0 0 4 0"/>',
+  eye:'<path d="M2 12c1-3 5-7 10-7s9 4 10 7c-1 3-5 7-10 7s-9-4-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+  calc:'<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7.5 7.5h9"/><circle cx="8" cy="12.3" r=".9" fill="currentColor"/><circle cx="12" cy="12.3" r=".9" fill="currentColor"/><circle cx="16" cy="12.3" r=".9" fill="currentColor"/><circle cx="8" cy="16.3" r=".9" fill="currentColor"/><circle cx="12" cy="16.3" r=".9" fill="currentColor"/><circle cx="16" cy="16.3" r=".9" fill="currentColor"/>',
+};
+const b = (k, me=false) => `<span class="gb ${me?'me':''}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</svg></span>`;
+const st = { pos:'right', scrolled:false, upd:true };
+const ORDER = ['right','group','apart'];
+
+function layout(){
+  const me = b('calc', true), three = b('sync') + b('bell') + b('eye');
+  const gap = '<span class="gap"></span>';
+  // RTL: أول عنصر بالمجموعة = الأيمن، فالزر يجي يمين المجموعة (أقرب للمنتصف).
+  if (st.pos === 'right') return [me, three];
+  if (st.pos === 'group') return ['', me + three];
+  return ['', me + gap + three];
+}
+function render(){
+  const [s, e] = layout();
+  document.getElementById('startSlot').innerHTML = s;
+  document.getElementById('endSlot').innerHTML = e;
+  document.getElementById('preview').innerHTML = `<span style="display:flex">${s}</span><span style="display:flex;gap:6px">${e}</span>`;
+  const ft = document.getElementById('ftitle');
+  ft.classList.toggle('on', st.scrolled);
+  ft.classList.toggle('mid', st.pos === 'right'); ft.classList.toggle('side', st.pos !== 'right');
+  const i = ORDER.indexOf(st.pos);
+  document.getElementById('ind').style.right = `calc(4px + ${i} * (100% - 8px) / 3)`;
+  document.querySelectorAll('#seg button').forEach((x) => x.classList.toggle('on', x.dataset.v === st.pos));
+  document.getElementById('updDot').style.display = st.upd ? '' : 'none';
+  document.getElementById('updSub').innerHTML = st.upd ? '<span class="chip"><i></i>يتوفر تحديث</span>' : '<span class="d">الإصدار <span class="num">6.2.0</span></span>';
+}
+document.querySelectorAll('#seg button').forEach((x) => x.onclick = () => { st.pos = x.dataset.v; render(); });
+document.querySelectorAll('#updToggle button').forEach((x) => x.onclick = () => { st.upd = x.dataset.v === '1'; document.querySelectorAll('#updToggle button').forEach((y) => y.classList.toggle('on', y === x)); render(); });
+document.getElementById('homeScroll').addEventListener('scroll', (e) => { const s = e.target.scrollTop > 60; if (s !== st.scrolled) { st.scrolled = s; render(); } });
+render();
+</script>
+</body>
+</html>

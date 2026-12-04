@@ -113,6 +113,18 @@ function LateChip({ count }: { count: number }) {
   )
 }
 
+function UpdateChip() {
+  return (
+    <span
+      className="mt-1 inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-[11px] font-bold"
+      style={{ background: 'color-mix(in srgb, var(--color-income) 15%, transparent)', color: 'var(--color-income)' }}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-[var(--color-income)]" />
+      يتوفر تحديث
+    </span>
+  )
+}
+
 /** أقسام تعلّمها جولة التعريف (CoachTour). */
 const MORE_TOUR: Record<string, string | undefined> = { المالية: 'more-finance', التقارير: 'more-reports', النظام: 'more-system' }
 
@@ -367,8 +379,26 @@ export function MoreScreen() {
                   {section.items.map((item) => (
                     <AppTile key={item.to} label={item.label} icon={item.icon} onClick={() => goTo(item)} badge={item.to === '/business' && businessLate > 0} badgeColor="var(--color-expense)" badgeLabel={`${businessLate} تجديد متأخر`} />
                   ))}
-                  {section.title === 'النظام' && <AppTile label="تحديث" icon={<RefreshIcon />} badge={updateAvailable} onClick={() => setUpdateOpen(true)} />}
                 </div>
+              )}
+              {section.title === 'النظام' && (
+                // «تحديث» صف بعرض الشاشة تحت الشبكة (design/shortcut-position-update-row.html).
+                <ListGroup className="mt-4">
+                  <ListItem
+                    onClick={() => setUpdateOpen(true)}
+                    leading={
+                      <span className="relative flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-[14px] bg-[var(--color-surface-high)] text-[var(--color-text)]">
+                        <RefreshIcon />
+                        {updateAvailable && (
+                          <span aria-hidden="true" className="absolute rounded-full" style={{ top: -3, left: -3, width: 12, height: 12, background: 'var(--color-income)', border: '2.5px solid var(--color-surface)' }} />
+                        )}
+                      </span>
+                    }
+                    title="تحديث التطبيق"
+                    subtitle={updateAvailable ? <UpdateChip /> : <>الإصدار <span className="num">{APP_VERSION}</span></>}
+                    chevron
+                  />
+                </ListGroup>
               )}
             </section>
           ))}

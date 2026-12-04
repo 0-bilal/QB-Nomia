@@ -6,7 +6,8 @@ import { ToggleRow } from '../components/ToggleRow'
 import { LockBackground } from '../components/LockBackground'
 import { HomeShortcutSheet } from '../components/HomeShortcutSheet'
 import { ALL_ITEMS } from '../components/moreItems'
-import { getHomeShortcut, resolveHomeShortcut, setHomeShortcut } from '../lib/homeShortcut'
+import { HOME_SHORTCUT_POSITIONS, getHomeShortcut, getHomeShortcutPosition, resolveHomeShortcut, setHomeShortcut, setHomeShortcutPosition, type HomeShortcutPosition } from '../lib/homeShortcut'
+import { Segmented } from '../components/ui'
 import { haptic } from '../lib/haptics'
 import { LOCK_BACKGROUNDS, getLockBackground, getLockClock, setLockBackground, setLockClock, type LockBackground as LockBg } from '../lib/lockPrefs'
 
@@ -40,9 +41,11 @@ export function SettingsScreen() {
   const navigate = useNavigate()
   const [shortcut, setShortcut] = useState(getHomeShortcut)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [position, setPosition] = useState<HomeShortcutPosition>(getHomeShortcutPosition)
   const [lockBg, setLockBg] = useState<LockBg>(getLockBackground)
   const [lockClock, setLockClockState] = useState(getLockClock)
   const chosen = resolveHomeShortcut(shortcut, ALL_ITEMS)
+  const mini = chosen && <MiniCircle highlight>{chosen.icon}</MiniCircle>
 
   return (
     <ScreenScroll header={<ScreenHeader title="الإعدادات" onBack={() => navigate(-1)} className="pt-8 pb-6" />}>
@@ -74,8 +77,10 @@ export function SettingsScreen() {
 
         <div className="mt-3.5 px-0.5 text-[11px] font-semibold text-[var(--color-text-3)]">معاينة أعلى الرئيسية</div>
         <div className="mt-1.5 flex h-[58px] items-center justify-between rounded-[16px] border border-[var(--color-border)] bg-[var(--color-bg)] px-2.5" aria-hidden="true">
-          <span className="flex">{chosen && <MiniCircle highlight>{chosen.icon}</MiniCircle>}</span>
+          <span className="flex">{position === 'right' && mini}</span>
           <span className="flex gap-1.5">
+            {position !== 'right' && mini}
+            {chosen && position === 'apart' && <span className="w-2 flex-shrink-0" />}
             <MiniCircle>
               <Glyph size={18}>
                 <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4" />
@@ -96,6 +101,21 @@ export function SettingsScreen() {
             </MiniCircle>
           </span>
         </div>
+
+        {chosen && (
+          <>
+            <div className="mt-3.5 px-0.5 text-[11px] font-semibold text-[var(--color-text-3)]">مكان الزر</div>
+            <Segmented
+              options={HOME_SHORTCUT_POSITIONS}
+              value={position}
+              onChange={(v) => {
+                setPosition(v)
+                setHomeShortcutPosition(v)
+              }}
+              className="mt-1.5"
+            />
+          </>
+        )}
 
         <button
           onClick={() => {
