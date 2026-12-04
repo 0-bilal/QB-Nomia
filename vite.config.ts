@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
@@ -44,6 +45,18 @@ export default defineConfig(({ mode }) => {
     define: {
       __BUILD_ID__: JSON.stringify(build),
     },
+    // لوحة سطح المكتب (/dashboard/) صفحة ثانية بنفس البناء — ما تدخل بناء أندرويد.
+    build:
+      mode === 'capacitor'
+        ? undefined
+        : {
+            rollupOptions: {
+              input: {
+                main: fileURLToPath(new URL('./index.html', import.meta.url)),
+                dashboard: fileURLToPath(new URL('./dashboard/index.html', import.meta.url)),
+              },
+            },
+          },
     plugins: [
       react(),
       versionJsonPlugin(build),
@@ -83,6 +96,8 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
+          // اللوحة صفحة مستقلة: ما نرجّع لها index.html الخاص بالجوال من الكاش.
+          navigateFallbackDenylist: [/\/dashboard\//],
           // exceljs وjspdf/html2canvas تُحمَّل فقط عند فتح شاشة "تصدير التقرير" فعليًا (dynamic import
           // بالكود بالفعل) — لكن precache الافتراضي لـ service worker يحمّلها لكل مستخدم بالخلفية
           // بمجرد أول زيارة حتى لو ما استخدم التصدير أبدًا. نستثنيها من precache ونكتفي بتخزينها

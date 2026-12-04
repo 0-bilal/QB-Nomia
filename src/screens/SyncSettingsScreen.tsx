@@ -82,6 +82,12 @@ const LockIcon = ({ size = 12 }: { size?: number }) => (
     <path d="M8 10V7a4 4 0 0 1 8 0v3" />
   </Svg>
 )
+const MonitorIcon = ({ size = 22 }: { size?: number }) => (
+  <Svg size={size} strokeWidth={2}>
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <path d="M8 20h8M12 16v4" />
+  </Svg>
+)
 const RefreshIcon = ({ size = 12 }: { size?: number }) => (
   <Svg size={size} strokeWidth={2.2}>
     <path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4" />
@@ -381,6 +387,14 @@ export function SyncSettingsScreen() {
                 سحب واستبدال
               </button>
             </div>
+            <button
+              onClick={() => navigate('/sync-settings/link-computer')}
+              className="qb-press mt-2 flex w-full items-center justify-center gap-2 rounded-full py-3 text-[13px] font-semibold"
+              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--color-border-strong)' }}
+            >
+              <MonitorIcon size={16} />
+              ربط الكمبيوتر
+            </button>
             <div className="mt-2.5 text-center text-[11px] leading-relaxed text-[var(--color-text-3)]">
               كل تعديل يُرفع تلقائيًا بالخلفية — الأزرار للمزامنة الفورية عند الحاجة.
             </div>
@@ -389,6 +403,7 @@ export function SyncSettingsScreen() {
       </div>
 
       <SyncUpgradeCard className="qb-rise mt-4" />
+
 
       {/* قبل الربط: المعالج خطوة بخطوة (الرمز والكود جاهزين)، والحقول تحت للربط اليدوي. */}
       {!configured && (
