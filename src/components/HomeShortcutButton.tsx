@@ -1,18 +1,22 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ALL_ITEMS } from './moreItems'
-import { getHomeShortcut, resolveHomeShortcut } from '../lib/homeShortcut'
+import { ALL_ITEMS, type MoreItem } from './moreItems'
+import { getHomeShortcut, getHomeShortcutPosition, resolveHomeShortcut, type HomeShortcutPosition } from '../lib/homeShortcut'
 import { recordMoreVisit } from '../lib/moreUsage'
 import { haptic } from '../lib/haptics'
 
+/** الشاشة المختارة ومكان الزر — يُقرأ مرة لكل تركيب للرئيسية (الرجوع من الإعدادات يعيد التركيب). */
+export function useHomeShortcut(): { item: MoreItem | null; position: HomeShortcutPosition } {
+  const [state] = useState(() => ({ item: resolveHomeShortcut(getHomeShortcut(), ALL_ITEMS), position: getHomeShortcutPosition() }))
+  return state
+}
+
 /**
- * زر الوصول السريع بالزاوية اليمنى من رأس الرئيسية (design/home-shortcut-button.html، الخيار «ب»):
- * يفتح الشاشة اللي اختارها المستخدم من «الإعدادات»، ومخفي لين يختار. الفتح يُحسب زيارة مثل الفتح من «المزيد».
+ * زر الوصول السريع برأس الرئيسية (design/home-shortcut-button.html + design/shortcut-position-update-row.html):
+ * يفتح الشاشة اللي اختارها المستخدم من «الإعدادات». الفتح يُحسب زيارة مثل الفتح من «المزيد».
  */
-export function HomeShortcutButton() {
+export function HomeShortcutButton({ item }: { item: MoreItem }) {
   const navigate = useNavigate()
-  const [item] = useState(() => resolveHomeShortcut(getHomeShortcut(), ALL_ITEMS))
-  if (!item) return null
   return (
     <button
       onClick={() => {

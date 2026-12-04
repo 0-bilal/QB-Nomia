@@ -3,14 +3,16 @@
  * وتعرض اسم الصفحة (أو القسم الحالي)، مع هالة ضبابية خفيفة حولها حتى تبقى مقروءة فوق المحتوى المتمرر.
  * meta: جزء ثانٍ بعد فاصل (مثل شهر المجموعة اللي تمرّ عليها) — يتبدّل بنبضة خفيفة كل ما تغيّر.
  */
-export function FloatingTitle({ title, visible, dot, meta }: { title: string; visible: boolean; dot?: string; meta?: string }) {
+export function FloatingTitle({ title, visible, dot, meta, align = 'center' }: { title: string; visible: boolean; dot?: string; meta?: string; align?: 'center' | 'right' }) {
+  const x = align === 'right' ? '0' : '-50%'
   return (
     <div
       aria-hidden={!visible}
-      className="pointer-events-none absolute left-1/2 top-1/2 z-10"
+      className="pointer-events-none absolute top-1/2 z-10"
       style={{
+        ...(align === 'right' ? { right: 20 } : { left: '50%' }),
         opacity: visible ? 1 : 0,
-        transform: visible ? 'translate(-50%, -50%)' : 'translate(-50%, calc(-50% - 10px)) scale(0.92)',
+        transform: visible ? `translate(${x}, -50%)` : `translate(${x}, calc(-50% - 10px)) scale(0.92)`,
         transition: 'opacity 220ms ease, transform 320ms cubic-bezier(0.22,1,0.36,1)',
       }}
     >
