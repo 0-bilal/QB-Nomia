@@ -7,9 +7,8 @@ export const CARD_HEIGHT = 176
 const PEEK = 13
 const SWIPE_THRESHOLD = 48
 const DRAG_TAP_SLOP = 8
-const EXIT_DISTANCE = 260
+const EXIT_DISTANCE = 160
 const SETTLE_MS = 260
-const DOWN_RESIST = 0.35
 const EASING = 'cubic-bezier(0.22,1,0.36,1)'
 
 function lerp(from: number, to: number, t: number): number {
@@ -29,10 +28,9 @@ interface PositionedCardProps {
   slot: number
   style: CSSProperties
   transition: boolean
-  entering: boolean
 }
 
-function PositionedCard({ account, hidden, slot, style, transition, entering }: PositionedCardProps) {
+function PositionedCard({ account, hidden, slot, style, transition }: PositionedCardProps) {
   return (
     <div
       data-slot={slot}
@@ -41,7 +39,6 @@ function PositionedCard({ account, hidden, slot, style, transition, entering }: 
         position: 'absolute',
         height: CARD_HEIGHT,
         transition: transition ? `transform ${SETTLE_MS}ms ${EASING}, opacity ${SETTLE_MS}ms ease` : 'none',
-        animation: entering ? `qb-card-drop-in ${SETTLE_MS}ms ${EASING}` : undefined,
         willChange: 'transform, opacity',
         ...style,
       }}
@@ -53,9 +50,9 @@ function PositionedCard({ account, hidden, slot, style, transition, entering }: 
 
 /**
  * رزمة كروت الحسابات بالرئيسية — للعرض والتنقل فقط (التعديل من شاشة الحسابات بزر القلم).
- * الإيماءة يملكها الحاوي بالكامل (touch-action: none على الرزمة كلها، مو الكرت الأمامي بس)
- * حتى ما تتحول أي لمسة على الرزمة لتمرير للصفحة:
- *   سحب لأعلى ← الكرت التالي، سحب لأسفل ← الكرت السابق، نقرة ← الكرت التالي (أو الكرت الخلفي المنقور).
+ * التبديل بالسحب لأسفل فقط: الكرت الأمامي ينزل ويختفي ويطلع اللي بعده. السحب لأعلى يمرّر الصفحة كالعادة
+ * (touch-action: pan-down = المتصفح يتولى أي سحبة يبدأ فيها الإصبع لفوق)، فالرزمة ما تعطّل التمرير للأسفل.
+ * نقرة ← الكرت التالي (أو الكرت الخلفي المنقور).
  */
 export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hidden: boolean }) {
   const navigate = useNavigate()
@@ -65,7 +62,6 @@ export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hi
   const [dragging, setDragging] = useState(false)
   const [committing, setCommitting] = useState(false)
   const [snapId, setSnapId] = useState<string | null>(null)
-  const [enteringId, setEnteringId] = useState<string | null>(null)
   const gesture = useRef({ active: false, pointerId: -1, startY: 0, startX: 0, maxDist: 0, lastY: 0 })
   const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -92,7 +88,7 @@ export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hi
     )
   }
 
-  const progress = dragging ? Math.min(1, Math.max(0, -dragY) / SWIPE_THRESHOLD) : committing ? 1 : 0
+  const progress = dragging ? Math.min(1, Math.max(0, dragY) / SWIPE_THRESHOLD) : committing ? 1 : 0
 
   /** ينهي حركة "التالي" الجارية فورًا — يُستدعى عند انتهاء المؤقت، أو لو بدأ المستخدم سحبة جديدة قبل انتهاء الحركة (بدل تجاهلها). */
   function finishCommit() {
@@ -111,15 +107,6 @@ export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hi
     commitTimer.current = setTimeout(finishCommit, SETTLE_MS)
   }
 
-  function goPrev() {
-    if (count < 2) return
-    const prev = (safeIndex - 1 + count) % count
-    setEnteringId(ordered[prev].id)
-    setActiveIndex(prev)
-    setDragY(0)
-    setTimeout(() => setEnteringId(null), SETTLE_MS)
-  }
-
   function handlePointerDown(e: ReactPointerEvent<HTMLDivElement>) {
     if (e.button !== 0 || (e.target as Element).closest('button')) return
     if (committing) finishCommit()
@@ -134,7 +121,8 @@ export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hi
     const dy = e.clientY - g.startY
     g.maxDist = Math.max(g.maxDist, Math.hypot(dy, e.clientX - g.startX))
     g.lastY = dy
-    setDragY(dy < 0 ? Math.max(dy, -140) : Math.min(dy * DOWN_RESIST, 50))
+    // لفوق ما يحرّك الكرت (المتصفح يمرّر الصفحة)، ولتحت يسحب الكرت الأمامي.
+    setDragY(count > 1 && dy > 0 ? Math.min(dy, 140) : 0)
   }
 
   function handlePointerUp(e: ReactPointerEvent<HTMLDivElement>) {
@@ -147,12 +135,8 @@ export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hi
       setDragY(0)
       return
     }
-    if (g.lastY <= -SWIPE_THRESHOLD) {
-      goNext()
-      return
-    }
     if (g.lastY >= SWIPE_THRESHOLD) {
-      goPrev()
+      goNext()
       return
     }
     setDragY(0)
@@ -167,7 +151,7 @@ export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hi
     <div
       data-own-gesture
       className="relative mb-4 select-none"
-      style={{ height: stackHeight + dotsSpace, touchAction: 'none', cursor: count > 1 ? 'grab' : 'default' }}
+      style={{ height: stackHeight + dotsSpace, touchAction: count > 1 ? 'pan-down' : 'pan-y', cursor: count > 1 ? 'grab' : 'default' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -179,7 +163,7 @@ export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hi
         const isFront = slot === 0
 
         const restOffset = slot * PEEK
-        const nextOffset = isFront ? -EXIT_DISTANCE : (slot - 1) * PEEK
+        const nextOffset = isFront ? EXIT_DISTANCE : (slot - 1) * PEEK
         const restScale = 1 - slot * 0.04
         const nextScale = isFront ? 0.9 : 1 - (slot - 1) * 0.04
         const restOpacity = isFront ? 1 : 1 - slot * 0.18
@@ -199,7 +183,6 @@ export function AccountCardStack({ accounts, hidden }: { accounts: Account[]; hi
             hidden={hidden}
             slot={slot}
             transition={transitionEnabled}
-            entering={account.id === enteringId}
             style={{
               transform: `translateY(${translateY}px) scale(${scale})`,
               opacity,
