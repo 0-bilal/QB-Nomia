@@ -18,6 +18,7 @@ import { TotalAccountsSheet } from '../components/TotalAccountsSheet'
 import { FloatingHeaderRow, FLOATING_ROW_OFFSET } from '../components/TabHeader'
 import { useScrolledPast } from '../hooks/useScrolledPast'
 import { QuickSyncButton } from '../components/QuickSyncButton'
+import { HomeShortcutButton } from '../components/HomeShortcutButton'
 import { BalanceCapsule, GroupedActivity, InsightsStrip, UpcomingList, type Insight } from '../components/HomeSections'
 import { daysBetween, daysLeftLabel, localIso, upcomingItems, type UpcomingItem } from '../lib/homeFeed'
 import { clientViews } from '../lib/business'
@@ -358,6 +359,7 @@ export function HomeScreen() {
       <FloatingHeaderRow
         title="الرئيسية"
         visible={greetingPast}
+        start={<HomeShortcutButton />}
         end={
           <>
             <QuickSyncButton />
