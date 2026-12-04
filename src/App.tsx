@@ -36,6 +36,7 @@ import { AllTransactionsScreen } from './screens/AllTransactionsScreen'
 import { ProfileScreen } from './screens/ProfileScreen'
 import { ProfileSetupScreen } from './screens/ProfileSetupScreen'
 import { SecurityScreen } from './screens/SecurityScreen'
+import { SettingsScreen } from './screens/SettingsScreen'
 import { ChangePinScreen } from './screens/ChangePinScreen'
 import { SyncUpgradeScreen } from './screens/SyncUpgradeScreen'
 import { CalculatorScreen } from './screens/CalculatorScreen'
@@ -128,6 +129,7 @@ export default function App() {
         <Route path="comparisons" element={<ComparisonsScreen />} />
         <Route path="export-report" element={<ExportReportScreen />} />
         <Route path="about" element={<AboutScreen />} />
+        <Route path="settings" element={<SettingsScreen />} />
         <Route path="security" element={<SecurityScreen />} />
         <Route path="security/change-pin" element={<ChangePinScreen />} />
         <Route path="calculator" element={<CalculatorScreen />} />
