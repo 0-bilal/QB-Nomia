@@ -1,7 +1,7 @@
 {
   "name": "qb-nomia",
   "private": true,
-  "version": "6.5.0",
+  "version": "6.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -20,6 +20,7 @@
     "@capacitor/core": "^8.6.0",
     "@capacitor/local-notifications": "8.3.1",
     "@capgo/capacitor-native-biometric": "8.9.1",
+    "@capgo/capacitor-updater": "8.54.2",
     "@tailwindcss/vite": "^4.3.4",
     "exceljs": "^4.4.0",
     "html2canvas": "^1.4.1",

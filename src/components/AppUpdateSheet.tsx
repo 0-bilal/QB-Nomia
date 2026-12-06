@@ -2,12 +2,12 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { SheetHandle } from './SheetHandle'
 import { AppLogoMark } from './AppLogo'
 import { APP_VERSION, BUILD_ID, RELEASE_NOTES } from '../lib/version'
-import { APK_URL, applyWebUpdate, checkForUpdate, isNativeApp, type RemoteVersion, type UpdateDone, type UpdateStep } from '../lib/appUpdate'
+import { APK_URL, applyLiveUpdate, applyWebUpdate, checkForUpdate, isNativeApp, type RemoteVersion, type UpdateDone, type UpdateStep } from '../lib/appUpdate'
 
 type SheetState =
   | { kind: 'checking' }
   | { kind: 'latest' }
-  | { kind: 'available'; remote: RemoteVersion }
+  | { kind: 'available'; remote: RemoteVersion; live: boolean }
   | { kind: 'progress'; target: string; step: UpdateStep }
   | { kind: 'restarting'; target: string }
   | { kind: 'done'; info: UpdateDone }
@@ -148,23 +148,26 @@ export function AppUpdateSheet({ open, done, onClose }: AppUpdateSheetProps) {
     setState({ kind: 'checking' })
     try {
       const [res] = await Promise.all([checkForUpdate(), new Promise((r) => setTimeout(r, 700))])
-      setState(res.available ? { kind: 'available', remote: res.remote } : { kind: 'latest' })
+      setState(res.available ? { kind: 'available', remote: res.remote, live: res.live } : { kind: 'latest' })
     } catch {
       setState({ kind: 'error', during: 'check' })
     }
   }
 
-  async function runUpdate(target: string) {
-    if (native) {
+  /** remote + live: تحديث أندرويد مباشر بدون APK. */
+  async function runUpdate(target: string, live?: { remote: RemoteVersion }) {
+    if (native && !live) {
       window.open(APK_URL, '_blank')
       return
     }
     setState({ kind: 'progress', target, step: 0 })
+    const onStep = (step: UpdateStep) => {
+      if (step === 2) setState({ kind: 'restarting', target })
+      else setState({ kind: 'progress', target, step })
+    }
     try {
-      await applyWebUpdate((step) => {
-        if (step === 2) setState({ kind: 'restarting', target })
-        else setState({ kind: 'progress', target, step })
-      })
+      if (live) await applyLiveUpdate(live.remote, onStep)
+      else await applyWebUpdate(onStep)
     } catch {
       setState({ kind: 'error', during: 'update' })
     }
@@ -230,7 +233,7 @@ export function AppUpdateSheet({ open, done, onClose }: AppUpdateSheetProps) {
               <path d="M5 20h14" />
             </Svg>
           </HeroIcon>
-          <Title desc={native ? 'التحديث على أندرويد يتم بتنزيل ملف APK الجديد وتثبيته' : undefined}>يتوفر إصدار جديد</Title>
+          <Title desc={native && !state.live ? 'هذا التحديث فيه تغيير بالتطبيق نفسه، فيحتاج تنزيل ملف APK الجديد وتثبيته' : undefined}>يتوفر إصدار جديد</Title>
           <VersionPair from={APP_VERSION} to={state.remote.version} fromLabel="الحالي" toLabel="الجديد" />
           <Notes title="ما الجديد" version={state.remote.version} notes={state.remote.notes} />
           <div className="mt-3.5 flex items-center justify-center gap-2 text-[11.5px] text-[var(--color-text-3)]">
@@ -240,7 +243,9 @@ export function AppUpdateSheet({ open, done, onClose }: AppUpdateSheetProps) {
             </Svg>
             بياناتك المالية تبقى كما هي على جهازك
           </div>
-          <PrimaryButton onClick={() => runUpdate(state.remote.version)}>{native ? 'تنزيل التحديث (APK)' : 'تحديث الآن'}</PrimaryButton>
+          <PrimaryButton onClick={() => runUpdate(state.remote.version, native && state.live ? { remote: state.remote } : undefined)}>
+            {native && !state.live ? 'تنزيل التحديث (APK)' : 'تحديث الآن'}
+          </PrimaryButton>
           <GhostButton onClick={onClose}>لاحقًا</GhostButton>
         </>
       )
