@@ -8,13 +8,21 @@ import { clientSchedule } from './business'
 import { formatMoney } from './format'
 
 export type ReminderLead = 0 | 1 | 3
-export type ReminderHour = 8 | 9 | 12 | 20
+export type ReminderHour = 7 | 9 | 12 | 16 | 20 | 22
+/** auto: ينبّه أول ما يحين الموعد (بداية يوم الاستحقاق). custom: المستخدم يختار اليوم والساعة. */
+export type ReminderMode = 'auto' | 'custom'
 
 export interface ReminderPrefs {
   enabled: boolean
+  mode: ReminderMode
   lead: ReminderLead
   hour: ReminderHour
 }
+
+export const REMINDER_MODE_OPTIONS: [ReminderMode, string][] = [
+  ['auto', 'تلقائي'],
+  ['custom', 'أختار بنفسي'],
+]
 
 export const REMINDER_LEAD_OPTIONS: [ReminderLead, string][] = [
   [0, 'يوم الموعد فقط'],
@@ -23,15 +31,17 @@ export const REMINDER_LEAD_OPTIONS: [ReminderLead, string][] = [
 ]
 
 export const REMINDER_HOUR_OPTIONS: [ReminderHour, string][] = [
-  [8, '8:00 ص'],
+  [7, '7:00 ص'],
   [9, '9:00 ص'],
   [12, '12:00 م'],
+  [16, '4:00 م'],
   [20, '8:00 م'],
+  [22, '10:00 م'],
 ]
 
 const PREFS_KEY = 'qbnomia.reminders.prefs'
 export const REMINDER_PREFS_EVENT = 'qb-reminder-prefs'
-const DEFAULT_PREFS: ReminderPrefs = { enabled: true, lead: 1, hour: 9 }
+const DEFAULT_PREFS: ReminderPrefs = { enabled: true, mode: 'auto', lead: 1, hour: 9 }
 
 export function getReminderPrefs(): ReminderPrefs {
   try {
@@ -39,6 +49,7 @@ export function getReminderPrefs(): ReminderPrefs {
     if (!raw) return DEFAULT_PREFS
     return {
       enabled: raw.enabled !== false,
+      mode: raw.mode === 'custom' ? 'custom' : 'auto',
       lead: REMINDER_LEAD_OPTIONS.some(([v]) => v === raw.lead) ? (raw.lead as ReminderLead) : DEFAULT_PREFS.lead,
       hour: REMINDER_HOUR_OPTIONS.some(([v]) => v === raw.hour) ? (raw.hour as ReminderHour) : DEFAULT_PREFS.hour,
     }
@@ -134,20 +145,23 @@ const HORIZON_DAYS = 60
 const MAX_REMINDERS = 60
 
 /**
- * يحوّل المواعيد القادمة لقائمة إشعارات مجدولة: تذكير قبل الموعد (حسب الاختيار)
- * وتذكير يوم الموعد نفسه، بالساعة المختارة. يتجاهل الأوقات اللي فاتت، والمواعيد
- * الأبعد من 60 يوم (تُجدول لاحقًا مع أي فتح للتطبيق).
+ * يحوّل المواعيد القادمة لقائمة إشعارات مجدولة. التلقائي: إشعار واحد أول ما يحين
+ * الموعد (12:00 ص بيوم الاستحقاق). المخصّص: تذكير قبل الموعد (حسب الاختيار) وتذكير
+ * يوم الموعد نفسه، بالساعة المختارة. يتجاهل الأوقات اللي فاتت، والمواعيد الأبعد من
+ * 60 يوم (تُجدول لاحقًا مع أي فتح للتطبيق).
  */
 export function buildReminderPlan(items: DueItem[], prefs: ReminderPrefs, now: Date = new Date()): PlannedReminder[] {
   if (!prefs.enabled) return []
   const horizon = now.getTime() + HORIZON_DAYS * 864e5
-  const stages = prefs.lead === 0 ? [0] : [prefs.lead, 0]
+  const auto = prefs.mode === 'auto'
+  const stages = auto || prefs.lead === 0 ? [0] : [prefs.lead, 0]
+  const hour = auto ? 0 : prefs.hour
   const plan: PlannedReminder[] = []
   for (const item of items) {
     const [y, m, d] = item.dueDate.split('-').map(Number)
     if (!y || !m || !d) continue
     for (const before of stages) {
-      const at = new Date(y, m - 1, d - before, prefs.hour, 0, 0, 0)
+      const at = new Date(y, m - 1, d - before, hour, 0, 0, 0)
       const t = at.getTime()
       if (t <= now.getTime() || t > horizon) continue
       const amount = item.amount ? ` · ${formatMoney(item.amount)}` : ''
