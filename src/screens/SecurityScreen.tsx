@@ -8,6 +8,8 @@ import { getHideBalancesDefault, setHideBalancesDefault } from '../lib/privacy'
 import { Badge, HeroCard } from '../components/ui'
 import { isBiometricEnabled } from '../lib/biometric'
 import { haptic } from '../lib/haptics'
+import { isNativeApp } from '../lib/nativeNotifications'
+import { getHideInRecents, setHideInRecents } from '../lib/privacyScreen'
 import { LOCK_GRACE_OPTIONS, getBiometricFirst, getLockGraceMin, setBiometricFirst, setLockGraceMin } from '../lib/lockPrefs'
 
 function Glyph({ children }: { children: React.ReactNode }) {
@@ -35,6 +37,15 @@ function EyeOffIcon() {
     </svg>
   )
 }
+function RecentsOffIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="6" y="3" width="12" height="18" rx="3" />
+      <path d="M9 9h6M9 13h6" />
+      <path d="M3 3l18 18" />
+    </svg>
+  )
+}
 function ChevronIcon() {
   return (
     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
@@ -48,6 +59,7 @@ export function SecurityScreen() {
   const [hideDefault, setHideDefault] = useState(getHideBalancesDefault)
   const [graceMin, setGraceMin] = useState(getLockGraceMin)
   const [bioFirst, setBioFirst] = useState(getBiometricFirst)
+  const [hideInRecents, setHideInRecentsState] = useState(getHideInRecents)
 
   function toggleHideDefault() {
     const next = !hideDefault
@@ -156,6 +168,20 @@ export function SecurityScreen() {
         enabled={hideDefault}
         onToggle={toggleHideDefault}
       />
+      {isNativeApp() && (
+        <ToggleRow
+          icon={<RecentsOffIcon />}
+          label="إخفاء التطبيق بالتطبيقات الأخيرة"
+          desc="يخفي محتوى التطبيق عند التنقل بين التطبيقات، ويمنع تصوير الشاشة"
+          enabled={hideInRecents}
+          onToggle={() => {
+            haptic('tick')
+            const next = !hideInRecents
+            setHideInRecentsState(next)
+            setHideInRecents(next)
+          }}
+        />
+      )}
     </ScreenScroll>
   )
 }

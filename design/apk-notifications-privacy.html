@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>نموذج: إشعارات الجهاز والخصوصية في تطبيق الأندرويد</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600;700&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#050506;--surface:#121215;--elev:#1a1a1f;--high:#24242a;--border:rgba(255,255,255,.07);--border-strong:rgba(255,255,255,.13);--accent:#f4f4f6;--on:#0a0a0c;--t:#f4f4f6;--t2:#a1a1ad;--t3:#62626d;--income:#3ee08f;--expense:#ff5f6d;--sub:#ffbf47;--com:#5fb3ff;--soft:rgba(255,255,255,.08)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#000;color:var(--t);font-family:'Readex Pro',sans-serif;padding:32px;display:flex;flex-wrap:wrap;gap:36px;justify-content:center}
+  .col{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .cap{font-size:13px;color:var(--t2);max-width:360px;text-align:center;line-height:1.7}
+  .cap b{color:var(--t)}
+  .phone{width:360px;height:740px;border-radius:44px;background:var(--bg);border:1px solid var(--border-strong);overflow:hidden;position:relative}
+  .scroll{padding:56px 20px 24px;height:100%;overflow:hidden}
+  .num{font-family:Inter,sans-serif;font-variant-numeric:tabular-nums}
+  .hdr{display:flex;align-items:center;gap:10px;margin-bottom:22px}
+  .back{width:38px;height:38px;border-radius:50%;background:var(--soft);display:flex;align-items:center;justify-content:center;color:var(--t2)}
+  .title{font-size:22px;font-weight:600}
+  .sec{font-size:12px;font-weight:600;color:var(--t3);margin:18px 4px 10px}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:16px;margin-bottom:12px}
+  .row{display:flex;align-items:center;gap:12px}
+  .ic{width:38px;height:38px;border-radius:50%;background:var(--soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  .lbl{font-size:14px;font-weight:500}
+  .desc{font-size:11.5px;line-height:1.7;color:var(--t3)}
+  .tg{width:52px;height:30px;border-radius:99px;padding:3px;flex-shrink:0;display:flex;align-items:center}
+  .tg i{width:24px;height:24px;border-radius:50%;display:block}
+  .on{background:var(--accent)} .on i{background:#0a0a0c;transform:translateX(-22px)}
+  .off{background:rgba(255,255,255,.14)} .off i{background:#fff}
+  .new{outline:1.5px dashed rgba(255,255,255,.35);outline-offset:4px}
+  .tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.1);color:var(--t2);margin-inline-start:6px;vertical-align:middle}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .chip{height:32px;padding:0 14px;border-radius:99px;font-size:12px;font-weight:600;display:flex;align-items:center;border:1px solid var(--border);background:rgba(255,255,255,.05);color:var(--t2)}
+  .chip.a{background:var(--accent);color:var(--on);border-color:transparent}
+  .sub{font-size:11.5px;color:var(--t2);font-weight:600;margin-top:14px}
+  .div{border-top:1px solid rgba(255,255,255,.06);margin:14px 0}
+  /* sheet */
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.7)}
+  .sheet{position:absolute;bottom:0;left:0;right:0;height:86%;background:var(--elev);border-top:1px solid var(--border-strong);border-radius:32px 32px 0 0;padding:10px 16px 16px}
+  .handle{width:40px;height:5px;border-radius:9px;background:rgba(255,255,255,.2);margin:0 auto 10px}
+  .item{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:13px 14px;margin-bottom:8px}
+  .ok{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--income);margin:0 4px 12px}
+  /* android shade */
+  .shade{background:#1b1b20;height:100%;padding:40px 14px}
+  .clock{font-family:Inter;font-size:44px;font-weight:600;padding:0 8px}
+  .date{font-size:13px;color:var(--t2);padding:0 8px 22px}
+  .noti{background:#2a2a31;border-radius:24px;padding:14px 16px;margin-bottom:10px}
+  .nh{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--t2);margin-bottom:6px}
+  .logo{width:20px;height:20px;border-radius:6px;background:linear-gradient(150deg,#fff,#f4f4f6 55%,#a9a9b3);display:flex;align-items:center;justify-content:center}
+  .nt{font-size:14px;font-weight:600}
+  .nb{font-size:12.5px;color:var(--t2);margin-top:2px}
+  .recents{display:flex;gap:14px;justify-content:center;align-items:center;height:100%;background:#0f0f12}
+  .rc{width:200px;height:420px;border-radius:26px;overflow:hidden;display:flex;flex-direction:column}
+  .rch{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2);padding:8px 6px}
+</style>
+</head>
+<body>
+
+<!-- 1. الأمان والخصوصية -->
+<div class="col">
+<div class="phone"><div class="scroll">
+  <div class="hdr"><div class="back"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><polyline points="9,6 15,12 9,18"/></svg></div><div class="title">الأمان والخصوصية</div></div>
+  <div class="sec">الدخول للتطبيق</div>
+  <div class="card row"><div class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M11 12 20 3M17 6l3 3M14 9l2.5 2.5"/></svg></div><div style="flex:1"><div class="lbl">تغيير الرقم السري</div><div class="desc">يتطلّب إدخال رقمك السري الحالي أولًا</div></div></div>
+  <div class="card row"><div class="ic"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 3a7 7 0 0 1 7 7c0 2.5-.5 4-1 5"/><path d="M12 3a7 7 0 0 0-7 7c0 1.2.1 2.2.3 3"/><path d="M12 7a6 6 0 0 1 6 6c0 2-.4 3.5-1 4.7"/><path d="M12 7a6 6 0 0 0-6 6c0 2.8.7 4.5 1.5 5.7"/><path d="M12 11a2.5 2.5 0 0 1 2.5 2.5c0 2.3-.7 4-1.8 5.5"/></svg></div><div style="flex:1"><div class="lbl">فتح التطبيق ببصمة الإصبع</div><div class="desc">بديل سريع للرقم السري — يبقى متاحًا دائمًا كخيار احتياطي</div></div><div class="tg on"><i></i></div></div>
+  <div class="sec">الخصوصية</div>
+  <div class="card row"><div class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l18 18"/><path d="M10.6 5.2A10.4 10.4 0 0 1 12 5c5 0 9 4 10 7-.4 1.2-1.2 2.6-2.4 3.9M6.5 6.6C4.4 8 2.9 10 2 12c1 3 5 7 10 7 1.4 0 2.7-.3 3.9-.8"/></svg></div><div style="flex:1"><div class="lbl">إخفاء الأرصدة افتراضيًا</div><div class="desc">الأرقام تظهر بعلامات وتكشفها بزر العين</div></div><div class="tg off"><i></i></div></div>
+  <div class="card row new"><div class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="3"/><path d="M9 9h6M9 13h6"/><path d="M3 3l18 18"/></svg></div><div style="flex:1"><div class="lbl">إخفاء التطبيق بالتطبيقات الأخيرة<span class="tag">جديد</span></div><div class="desc">يظهر شعار QB·Nomia بدل محتوى التطبيق عند التنقل بين التطبيقات، ويمنع تصوير الشاشة</div></div><div class="tg on"><i></i></div></div>
+</div></div>
+<div class="cap"><b>1. الأمان والخصوصية (تطبيق الأندرويد فقط)</b><br>صف جديد بقسم «الخصوصية». البصمة نفسها موجودة وتشتغل بالبصمة الأصلية للجوال، بدون تغيير.</div>
+</div>
+
+<!-- 2. التنبيهات -->
+<div class="col">
+<div class="phone"><div class="scroll" style="opacity:.25"><div class="title">الرئيسية</div></div><div class="dim"></div>
+<div class="sheet">
+  <div class="handle"></div>
+  <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 4px 12px"><div style="font-size:17px;font-weight:600">التنبيهات</div><div class="back" style="width:36px;height:36px"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></div></div>
+  <div class="ok"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M5 12.5 10 17 19 7"/></svg>تنبيهات الجهاز مفعّلة</div>
+  <div class="card new" style="padding:14px">
+    <div class="row"><div class="ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 20a1.9 1.9 0 0 0 3.4 0"/></svg></div><div style="flex:1"><div class="lbl" style="font-size:13.5px">تذكيرات المواعيد<span class="tag">جديد</span></div><div class="desc">توصلك حتى لو التطبيق مقفول: اشتراكات، التزامات، أقساط، عمليات متكررة</div></div><div class="tg on"><i></i></div></div>
+    <div class="sub">ذكّرني</div>
+    <div class="chips"><div class="chip">يوم الموعد فقط</div><div class="chip a">قبله بيوم</div><div class="chip">قبله بـ<span class="num">&nbsp;3&nbsp;</span>أيام</div></div>
+    <div class="sub">الساعة</div>
+    <div class="chips"><div class="chip num">8:00 ص</div><div class="chip a num">9:00 ص</div><div class="chip num">12:00 م</div><div class="chip num">8:00 م</div></div>
+  </div>
+  <div class="item"><div class="ic" style="background:rgba(255,191,71,.15);color:var(--sub)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg></div><div style="flex:1"><div style="font-size:13px;font-weight:600">Netflix</div><div class="desc">يتجدد اليوم</div></div></div>
+  <div class="item"><div class="ic" style="background:rgba(95,179,255,.15);color:var(--com)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></div><div style="flex:1"><div style="font-size:13px;font-weight:600">إيجار الشقة</div><div class="desc">يستحق خلال <span class="num">2</span> يوم</div></div></div>
+</div></div>
+<div class="cap"><b>2. مركز التنبيهات</b><br>بطاقة «تفعيل» الحالية صارت تشتغل داخل الأندرويد (كانت مخفية لأن الـWebView ما يدعمها). بعد التفعيل تظهر بطاقة التذكيرات المجدولة.</div>
+</div>
+
+<!-- 3. الإشعار على الجوال + التطبيقات الأخيرة -->
+<div class="col">
+<div class="phone"><div class="shade">
+  <div class="clock num">9:00</div>
+  <div class="date">الأحد، 6 ديسمبر</div>
+  <div class="noti"><div class="nh"><div class="logo"><svg viewBox="0 -1 24 24" width="12" height="12" fill="none" stroke="#0a0a0c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 L10 9 L14 13 L20 5"/><path d="M15 5 H20 V10"/></svg></div>QB-Nomia · الآن</div><div class="nt">Netflix يتجدد بكرة</div><div class="nb">تجديد الاشتراك · <span class="num">45.00</span> ر.س</div></div>
+  <div class="noti"><div class="nh"><div class="logo"><svg viewBox="0 -1 24 24" width="12" height="12" fill="none" stroke="#0a0a0c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 L10 9 L14 13 L20 5"/><path d="M15 5 H20 V10"/></svg></div>QB-Nomia · الآن</div><div class="nt">إيجار الشقة يستحق اليوم</div><div class="nb">التزام شهري · <span class="num">2,500.00</span> ر.س</div></div>
+  <div style="font-size:12px;color:var(--t3);padding:14px 8px 8px">التطبيقات الأخيرة</div>
+  <div style="display:flex;gap:10px;padding:0 6px">
+    <div style="flex:1;height:250px;border-radius:20px;background:var(--bg);border:1px solid var(--border-strong);display:flex;align-items:center;justify-content:center">
+      <div style="width:64px;height:64px;border-radius:20px;background:linear-gradient(150deg,#fff,#f4f4f6 55%,#a9a9b3);display:flex;align-items:center;justify-content:center"><svg viewBox="0 -1 24 24" width="36" height="36" fill="none" stroke="#0a0a0c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17 L10 9 L14 13 L20 5"/><path d="M15 5 H20 V10"/></svg></div>
+    </div>
+    <div style="flex:1;height:250px;border-radius:20px;background:#e9e9ee"></div>
+  </div>
+</div></div>
+<div class="cap"><b>3. على الجوال</b><br>الإشعار بشعار التطبيق ونص عربي قصير، والضغط عليه يفتح الشاشة المعنية بعد القفل. وفي التطبيقات الأخيرة يظهر الشعار بدل الأرصدة.</div>
+</div>
+
+</body>
+</html>

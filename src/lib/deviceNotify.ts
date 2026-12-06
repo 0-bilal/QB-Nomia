@@ -5,20 +5,33 @@
  * إشعارات تصل والتطبيق مقفول تمامًا — هذا أقصى ما يقدر عليه تطبيق
  * بلا خادم. تحتاج إذن المستخدم أولًا (requestPermission لازم يُستدعى
  * من نقرة مستخدم فعلية).
+ *
+ * داخل تطبيق الأندرويد ما فيه Notification API بالـWebView، فنحوّل لإشعارات
+ * أندرويد الأصلية (lib/nativeNotifications) بنفس الواجهة.
  */
+import { isNativeApp, nativePermission, notificationIdFor, requestNativePermission, showNativeNotification } from './nativeNotifications'
 
 const NOTIFIED_IDS_KEY = 'qbnomia.notifications.notifiedIds'
 
 export function isNotificationSupported(): boolean {
+  if (isNativeApp()) return true
   return typeof window !== 'undefined' && 'Notification' in window
 }
 
+/** الحالة المتزامنة (الموقع فقط) — بالأندرويد تبدأ 'default' وتُحدَّث بـ getNotificationPermission. */
 export function notificationPermission(): NotificationPermission | 'unsupported' {
+  if (isNativeApp()) return 'default'
   if (!isNotificationSupported()) return 'unsupported'
   return Notification.permission
 }
 
+export async function getNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
+  if (isNativeApp()) return nativePermission()
+  return notificationPermission()
+}
+
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
+  if (isNativeApp()) return requestNativePermission()
   if (!isNotificationSupported()) return 'denied'
   return Notification.requestPermission()
 }
@@ -75,8 +88,8 @@ function saveNotifiedIds(ids: Set<string>): void {
  * تجديد مثلًا) يصير العنصر مؤهّل لإشعار جديد تلقائيًا لأن معرّفه يتضمن
  * التاريخ.
  */
-export async function notifyNewCriticalItems(items: { id: string; title: string; message: string }[]): Promise<void> {
-  if (notificationPermission() !== 'granted' || items.length === 0) return
+export async function notifyNewCriticalItems(items: { id: string; title: string; message: string; to?: string }[]): Promise<void> {
+  if (items.length === 0 || (await getNotificationPermission()) !== 'granted') return
   const notified = getNotifiedIds()
   const fresh = items.filter((i) => !notified.has(i.id)).slice(0, 5)
   if (fresh.length === 0) return
@@ -89,6 +102,11 @@ export async function notifyNewCriticalItems(items: { id: string; title: string;
   saveNotifiedIds(notified)
 
   for (const item of fresh) {
+    if (isNativeApp()) {
+      // eslint-disable-next-line no-await-in-loop
+      await showNativeNotification(notificationIdFor(`alert:${item.id}`), item.title, item.message, item.to)
+      continue
+    }
     // eslint-disable-next-line no-await-in-loop
     await showDeviceNotification('QB-Nomia', `${item.title} — ${item.message}`, item.id)
   }

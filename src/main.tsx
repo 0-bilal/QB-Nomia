@@ -6,6 +6,11 @@ import App from './App.tsx'
 import { AuthProvider } from './state/AuthContext'
 import { DataProvider } from './state/DataContext'
 import { IslandHost } from './components/IslandHost'
+import { initNativeNotifications } from './lib/nativeNotifications'
+import { applyHideInRecents } from './lib/privacyScreen'
+
+initNativeNotifications()
+applyHideInRecents()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

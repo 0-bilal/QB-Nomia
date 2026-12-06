@@ -12,12 +12,12 @@ function ArrowGlyphPaths() {
 
 /**
  * شعار التطبيق (الأيقونة فقط) — مربع أبيض لؤلؤي بزوايا ناعمة (أو دائرة بـ round) وسهم
- * صاعد أسود، مع نقطة رمادية صغيرة كتوقيع للهوية.
+ * صاعد أسود في منتصفه.
  */
 export function AppLogoMark({ size = 34, round = false }: { size?: number; round?: boolean }) {
   return (
     <div
-      className="relative flex flex-shrink-0 items-center justify-center"
+      className="flex flex-shrink-0 items-center justify-center"
       style={{
         background: 'linear-gradient(150deg, var(--color-accent-a), var(--color-accent) 55%, var(--color-accent-b))',
         width: size,
@@ -26,20 +26,9 @@ export function AppLogoMark({ size = 34, round = false }: { size?: number; round
         boxShadow: `0 ${size * 0.18}px ${size * 0.5}px -${size * 0.2}px rgba(255,255,255,0.28), inset 0 1px 0 rgba(255,255,255,0.55)`,
       }}
     >
-      <svg viewBox="0 0 24 24" width={size * 0.56} height={size * 0.56} fill="none" stroke="var(--color-on-accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+      <svg viewBox="0 -1 24 24" width={size * 0.56} height={size * 0.56} fill="none" stroke="var(--color-on-accent)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
         <ArrowGlyphPaths />
       </svg>
-      <span
-        className="absolute rounded-full"
-        style={{
-          width: size * 0.2,
-          height: size * 0.2,
-          bottom: size * 0.12,
-          left: size * 0.12,
-          background: '#6b6b75',
-          boxShadow: '0 0 0 1.5px #ffffff',
-        }}
-      />
     </div>
   )
 }
