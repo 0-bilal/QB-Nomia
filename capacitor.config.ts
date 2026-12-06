@@ -8,6 +8,8 @@ const config: CapacitorConfig = {
     // إخفاء التطبيق بالتطبيقات الأخيرة اختيار المستخدم (الأمان والخصوصية) — مطفأ عند البدء.
     PrivacyScreen: { enable: false },
     LocalNotifications: { smallIcon: 'ic_stat_qb', iconColor: '#F4F4F6' },
+    // التحديث المباشر يدوي وذاتي الاستضافة (lib/liveUpdate): بدون فحص تلقائي من خوادم Capgo وبدون أي إحصاءات.
+    CapacitorUpdater: { autoUpdate: false, statsUrl: '', updateUrl: '', channelUrl: '', resetWhenUpdate: true, appReadyTimeout: 10000 },
   },
 }
 

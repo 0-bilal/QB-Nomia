@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { APP_VERSION, BUILD_ID } from './version'
 import { forceAppUpdate } from './cache'
+import { applyLiveBundle, canLiveUpdate, downloadLiveBundle, queueLiveBundle, type LiveBundle } from './liveUpdate'
 
 /** نسخة الويب المنشورة — مصدر الحقيقة لأحدث إصدار (يُولَّد version.json مع كل بناء في vite.config.ts). */
 const PAGES_VERSION_URL = 'https://0-bilal.github.io/QB-Nomia/version.json'
@@ -15,11 +16,17 @@ export interface RemoteVersion {
   version: string
   buildId: string
   notes: string[]
+  /** بصمة الجزء الأصلي للنسخة المنشورة — تطابقها مع الـAPK المثبّت يسمح بالتحديث المباشر. */
+  nativeHash?: string
+  /** حزمة الواجهة لتطبيق الأندرويد (يضيفها سير النشر). */
+  bundle?: LiveBundle
 }
 
 export interface UpdateCheck {
   available: boolean
   remote: RemoteVersion
+  /** أندرويد: التحديث ينزل مباشرة بدون APK جديد. */
+  live: boolean
 }
 
 export interface UpdateDone {
@@ -27,7 +34,7 @@ export interface UpdateDone {
   fromBuild: string
 }
 
-/** تطبيق أندرويد (Capacitor) يحمل ملفات الويب داخل الـ APK — تحديثه يكون بتنزيل APK جديد، مو بإعادة التحميل. */
+/** تطبيق أندرويد (Capacitor) يحمل ملفات الويب داخل الـ APK — تحديثه مباشر (lib/liveUpdate) أو بتنزيل APK لو تغيّر الجزء الأصلي. */
 export function isNativeApp(): boolean {
   try {
     return Capacitor.isNativePlatform()
@@ -61,11 +68,18 @@ export async function checkForUpdate(): Promise<UpdateCheck> {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const data = (await res.json()) as Partial<RemoteVersion>
   if (typeof data.version !== 'string' || typeof data.buildId !== 'string') throw new Error('invalid version.json')
-  const remote: RemoteVersion = { version: data.version, buildId: data.buildId, notes: Array.isArray(data.notes) ? data.notes : [] }
+  const bundle = data.bundle && typeof data.bundle.url === 'string' && typeof data.bundle.checksum === 'string' ? { url: data.bundle.url, checksum: data.bundle.checksum } : undefined
+  const remote: RemoteVersion = {
+    version: data.version,
+    buildId: data.buildId,
+    notes: Array.isArray(data.notes) ? data.notes : [],
+    nativeHash: typeof data.nativeHash === 'string' ? data.nativeHash : undefined,
+    bundle,
+  }
   const available = isNativeApp()
     ? compareVersions(remote.version, APP_VERSION) > 0
     : remote.buildId !== BUILD_ID && compareVersions(remote.version, APP_VERSION) >= 0
-  return { available, remote }
+  return { available, remote, live: available && canLiveUpdate(remote.nativeHash, remote.bundle) }
 }
 
 let cachedCheck: Promise<UpdateCheck | null> | null = null
@@ -103,6 +117,41 @@ export async function applyWebUpdate(onStep: (step: UpdateStep) => void): Promis
   }
   await wait(600)
   window.location.reload()
+}
+
+/**
+ * التحديث المباشر بالأندرويد بنفس خطوات الويب: (0) تنزيل حزمة الواجهة، (1) تجهيزها،
+ * (2) حفظ علامات «تم التحديث» ثم تشغيل الحزمة الجديدة.
+ */
+export async function applyLiveUpdate(remote: RemoteVersion, onStep: (step: UpdateStep) => void): Promise<void> {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  if (!remote.bundle) throw new Error('no bundle')
+  onStep(0)
+  const [id] = await Promise.all([downloadLiveBundle(remote.version, remote.buildId, remote.bundle), wait(700)])
+  onStep(1)
+  await wait(600)
+  onStep(2)
+  try {
+    sessionStorage.setItem(DONE_KEY, JSON.stringify({ fromVersion: APP_VERSION, fromBuild: BUILD_ID } satisfies UpdateDone))
+    sessionStorage.setItem(UNLOCK_KEY, String(Date.now()))
+  } catch {
+    // التخزين غير متاح — التحديث يكمل.
+  }
+  await wait(600)
+  await applyLiveBundle(id)
+}
+
+/** أندرويد: لو فيه تحديث مباشر، ينزّله بصمت ويجهّزه للفتحة الجاية (بدون مقاطعة المستخدم). */
+export async function backgroundLiveUpdate(): Promise<void> {
+  if (!isNativeApp()) return
+  const res = await backgroundUpdateCheck()
+  if (!res?.live || !res.remote.bundle) return
+  try {
+    const id = await downloadLiveBundle(res.remote.version, res.remote.buildId, res.remote.bundle)
+    await queueLiveBundle(id)
+  } catch {
+    // يُعاد المحاولة بالفتحة الجاية.
+  }
 }
 
 /**

@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
@@ -16,8 +17,36 @@ function buildId(): string {
   }
 }
 
+/**
+ * بصمة «الجزء الأصلي» من تطبيق الأندرويد: كل ما لا يقدر التحديث المباشر يغيّره
+ * (ملفات android/ المتتبَّعة، إعداد Capacitor، وإصدارات إضافاته). أرقام الإصدار في
+ * build.gradle مستثناة لأنها تتغيّر مع كل إصدار. لو تغيّرت البصمة، التحديث يحتاج APK جديد.
+ */
+function nativeHash(): string {
+  const h = createHash('sha256')
+  try {
+    const files = execSync('git ls-files android capacitor.config.ts').toString().split('\n').filter(Boolean).sort()
+    for (const f of files) {
+      let content = readFileSync(f)
+      if (f === 'android/app/build.gradle') {
+        content = Buffer.from(content.toString('utf8').replace(/^\s*version(Code|Name)\b.*$/gm, ''))
+      }
+      h.update(f).update('\0').update(content).update('\0')
+    }
+  } catch {
+    return 'dev'
+  }
+  const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { dependencies?: Record<string, string> }
+  const plugins = Object.entries(pkg.dependencies ?? {})
+    .filter(([name]) => /^@(capacitor|capgo|capacitor-community)\//.test(name))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, v]) => `${name}@${v}`)
+  h.update(plugins.join('\n'))
+  return h.digest('hex').slice(0, 16)
+}
+
 /** يُنشر version.json بجذر البناء — تقرأه شاشة "تحديث التطبيق" لمقارنة النسخة المثبّتة بأحدث نسخة منشورة. */
-function versionJsonPlugin(build: string): Plugin {
+function versionJsonPlugin(build: string, native: string): Plugin {
   return {
     name: 'qb-version-json',
     generateBundle() {
@@ -25,7 +54,7 @@ function versionJsonPlugin(build: string): Plugin {
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
-        source: JSON.stringify({ version: release.version, buildId: build, notes: release.notes }, null, 2),
+        source: JSON.stringify({ version: release.version, buildId: build, nativeHash: native, notes: release.notes }, null, 2),
       })
     },
   }
@@ -39,11 +68,13 @@ export default defineConfig(({ mode }) => {
   // بجذر "/" وإلا كل الأصول تحاول تتحمّل من مسار غير موجود جوا التطبيق.
   const base = mode === 'capacitor' ? '/' : '/QB-Nomia/'
   const build = buildId()
+  const native = nativeHash()
 
   return {
     base,
     define: {
       __BUILD_ID__: JSON.stringify(build),
+      __NATIVE_HASH__: JSON.stringify(native),
     },
     // لوحة سطح المكتب (/dashboard/) صفحة ثانية بنفس البناء — ما تدخل بناء أندرويد.
     build:
@@ -59,7 +90,7 @@ export default defineConfig(({ mode }) => {
           },
     plugins: [
       react(),
-      versionJsonPlugin(build),
+      versionJsonPlugin(build, native),
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
