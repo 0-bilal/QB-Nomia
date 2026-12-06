@@ -1,5 +1,6 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { haptic } from '../lib/haptics'
+import { pushBackHandler } from '../lib/backStack'
 
 const DISMISS_DISTANCE = 110
 const DISMISS_VELOCITY = 0.6
@@ -11,6 +12,12 @@ const DISMISS_VELOCITY = 0.6
  */
 export function SheetHandle({ onDismiss }: { onDismiss: () => void }) {
   const drag = useRef({ y: 0, t: 0, active: false, dy: 0 })
+  // زر/إيماءة الرجوع بالأندرويد تغلق الورقة المفتوحة أولًا (lib/backStack).
+  const dismissRef = useRef(onDismiss)
+  useEffect(() => {
+    dismissRef.current = onDismiss
+  })
+  useEffect(() => pushBackHandler(dismissRef), [])
 
   function panel(e: ReactPointerEvent<HTMLDivElement>): HTMLElement | null {
     return e.currentTarget.parentElement

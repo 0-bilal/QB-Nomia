@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ScreenScroll } from '../components/ScreenScroll'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { ToggleRow } from '../components/ToggleRow'
+import { NotificationSettingsSection } from '../components/NotificationSettingsSection'
 import { LockBackground } from '../components/LockBackground'
 import { HomeShortcutSheet } from '../components/HomeShortcutSheet'
 import { ALL_ITEMS } from '../components/moreItems'
@@ -153,6 +154,8 @@ export function SettingsScreen() {
           </span>
         </button>
       </div>
+
+      <NotificationSettingsSection />
 
       <div className="qb-section-title mb-3 mt-4 px-1">شاشة القفل</div>
       <div className="qb-card mb-3.5 p-4">

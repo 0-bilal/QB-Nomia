@@ -1,10 +1,5 @@
-import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { AppNotification } from '../state/DataContext'
-import { getNotificationPermission, isNotificationSupported, notificationPermission, requestNotificationPermission } from '../lib/deviceNotify'
-import { isNativeApp } from '../lib/nativeNotifications'
-import { REMINDER_PREFS_EVENT } from '../lib/reminders'
-import { ReminderSettingsCard } from './ReminderSettingsCard'
 import { SheetHandle } from './SheetHandle'
 
 function CloseIcon() {
@@ -113,21 +108,6 @@ function StoreDebtIcon() {
     </svg>
   )
 }
-function DeviceIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <rect x="7" y="2.5" width="10" height="19" rx="2.2" />
-      <line x1="10.5" y1="18.2" x2="13.5" y2="18.2" />
-    </svg>
-  )
-}
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="5,13 10,18 19,6" />
-    </svg>
-  )
-}
 
 function BusinessIcon() {
   return (
@@ -174,21 +154,7 @@ export function NotificationBellButton({ notifications, onClick }: { notificatio
 
 export function NotificationsSheet({ open, notifications, onClose }: { open: boolean; notifications: AppNotification[]; onClose: () => void }) {
   const navigate = useNavigate()
-  const [permission, setPermission] = useState(notificationPermission)
-
-  // بالأندرويد الإذن يُقرأ من النظام بشكل غير متزامن (وممكن يتغيّر من إعدادات الجوال).
-  useEffect(() => {
-    if (open) getNotificationPermission().then(setPermission)
-  }, [open])
-
   if (!open) return null
-
-  async function enableDeviceNotifications() {
-    const result = await requestNotificationPermission()
-    setPermission(result)
-    // جدولة التذكيرات فور منح الإذن بدل انتظار أي تغيير بالبيانات.
-    if (result === 'granted') window.dispatchEvent(new Event(REMINDER_PREFS_EVENT))
-  }
 
   return (
     <div dir="rtl" className="fixed inset-0 z-[65] flex items-end justify-center">
@@ -212,41 +178,6 @@ export function NotificationsSheet({ open, notifications, onClose }: { open: boo
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 pb-2">
-          {isNotificationSupported() && permission !== 'granted' && (
-            <div className="qb-card mb-3 flex items-center gap-3 p-3.5">
-              <div
-                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full"
-                style={{ background: 'var(--color-accent-soft)', color: 'var(--color-accent)' }}
-              >
-                <DeviceIcon />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-[12.5px] font-semibold">تنبيهات الجهاز</div>
-                <div className="text-[11px] text-[var(--color-text-3)]">
-                  {permission === 'denied'
-                    ? `موقوفة من إعدادات ${isNativeApp() ? 'الجوال' : 'المتصفح'} — فعّلها يدويًا من هناك`
-                    : 'فعّلها عشان توصلك إشعارات حقيقية بالجهاز'}
-                </div>
-              </div>
-              {permission !== 'denied' && (
-                <button
-                  onClick={enableDeviceNotifications}
-                  className="qb-press flex-shrink-0 rounded-full px-3.5 py-1.75 text-[11.5px] font-semibold"
-                  style={{ background: 'var(--color-accent)', color: '#0A0A0C' }}
-                >
-                  تفعيل
-                </button>
-              )}
-            </div>
-          )}
-          {isNotificationSupported() && permission === 'granted' && (
-            <div className="mb-3 flex items-center gap-2 px-1 text-[11.5px] font-semibold" style={{ color: 'var(--color-income)' }}>
-              <CheckIcon />
-              تنبيهات الجهاز مفعّلة
-            </div>
-          )}
-          {isNativeApp() && permission === 'granted' && <ReminderSettingsCard />}
-
           {notifications.length === 0 ? (
             <div className="py-8 text-center text-[13px] text-[var(--color-text-3)]">لا توجد تنبيهات حاليًا — كل شيء تحت السيطرة</div>
           ) : (

@@ -17,16 +17,16 @@ describe('reminders', () => {
   beforeEach(() => localStorage.clear())
 
   it('التفضيلات الافتراضية والحفظ مع رفض القيم غير المعروفة', () => {
-    expect(getReminderPrefs()).toEqual({ enabled: true, lead: 1, hour: 9 })
-    setReminderPrefs({ enabled: false, lead: 3, hour: 20 })
-    expect(getReminderPrefs()).toEqual({ enabled: false, lead: 3, hour: 20 })
-    localStorage.setItem('qbnomia.reminders.prefs', JSON.stringify({ lead: 7, hour: 5 }))
-    expect(getReminderPrefs()).toEqual({ enabled: true, lead: 1, hour: 9 })
+    expect(getReminderPrefs()).toEqual({ enabled: true, mode: 'auto', lead: 1, hour: 9 })
+    setReminderPrefs({ enabled: false, mode: 'custom', lead: 3, hour: 20 })
+    expect(getReminderPrefs()).toEqual({ enabled: false, mode: 'custom', lead: 3, hour: 20 })
+    localStorage.setItem('qbnomia.reminders.prefs', JSON.stringify({ mode: 'x', lead: 7, hour: 5 }))
+    expect(getReminderPrefs()).toEqual({ enabled: true, mode: 'auto', lead: 1, hour: 9 })
   })
 
   it('تذكير قبل الموعد وتذكير يوم الموعد بالساعة المختارة', () => {
     const now = new Date(2026, 11, 6, 10, 0)
-    const plan = buildReminderPlan([item()], { enabled: true, lead: 1, hour: 9 }, now)
+    const plan = buildReminderPlan([item()], { enabled: true, mode: 'custom', lead: 1, hour: 9 }, now)
     expect(plan.map((p) => [p.at.getDate(), p.at.getHours(), p.title])).toEqual([
       [9, 9, 'Netflix يتجدد بكرة'],
       [10, 9, 'Netflix يتجدد اليوم'],
@@ -35,15 +35,20 @@ describe('reminders', () => {
     expect(plan[0].to).toBe('/subscriptions')
   })
 
+  it('التلقائي: إشعار واحد أول ما يحين الموعد بغض النظر عن اليوم والساعة', () => {
+    const plan = buildReminderPlan([item()], { enabled: true, mode: 'auto', lead: 3, hour: 20 }, new Date(2026, 11, 6, 10, 0))
+    expect(plan.map((p) => [p.at.getDate(), p.at.getHours(), p.title])).toEqual([[10, 0, 'Netflix يتجدد اليوم']])
+  })
+
   it('يتجاهل الأوقات اللي فاتت والمواعيد البعيدة والإيقاف', () => {
     const now = new Date(2026, 11, 9, 10, 0)
-    expect(buildReminderPlan([item()], { enabled: true, lead: 3, hour: 9 }, now).map((p) => p.title)).toEqual(['Netflix يتجدد اليوم'])
-    expect(buildReminderPlan([item({ dueDate: '2027-06-01' })], { enabled: true, lead: 0, hour: 9 }, now)).toEqual([])
-    expect(buildReminderPlan([item()], { enabled: false, lead: 1, hour: 9 }, new Date(2026, 11, 1))).toEqual([])
+    expect(buildReminderPlan([item()], { enabled: true, mode: 'custom', lead: 3, hour: 9 }, now).map((p) => p.title)).toEqual(['Netflix يتجدد اليوم'])
+    expect(buildReminderPlan([item({ dueDate: '2027-06-01' })], { enabled: true, mode: 'custom', lead: 0, hour: 9 }, now)).toEqual([])
+    expect(buildReminderPlan([item()], { enabled: false, mode: 'custom', lead: 1, hour: 9 }, new Date(2026, 11, 1))).toEqual([])
   })
 
   it('معرّفات ثابتة وموجبة ومختلفة لكل مرحلة', () => {
-    const plan = buildReminderPlan([item()], { enabled: true, lead: 3, hour: 8 }, new Date(2026, 11, 1))
+    const plan = buildReminderPlan([item()], { enabled: true, mode: 'custom', lead: 3, hour: 7 }, new Date(2026, 11, 1))
     expect(plan).toHaveLength(2)
     expect(plan[0].id).not.toBe(plan[1].id)
     expect(notificationId('x')).toBe(notificationId('x'))
