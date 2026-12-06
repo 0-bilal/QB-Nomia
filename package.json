@@ -1,7 +1,7 @@
 {
   "name": "qb-nomia",
   "private": true,
-  "version": "6.3.2",
+  "version": "6.4.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -14,8 +14,10 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@capacitor-community/privacy-screen": "8.0.0",
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
+    "@capacitor/local-notifications": "8.3.1",
     "@capgo/capacitor-native-biometric": "8.9.1",
     "@tailwindcss/vite": "^4.3.4",
     "exceljs": "^4.4.0",

@@ -6,6 +6,7 @@ import { TAB_ROUTES, TAB_LABELS } from '../lib/tabs'
 import { useData } from '../state/DataContext'
 import { notifyNewCriticalItems } from '../lib/deviceNotify'
 import { haptic } from '../lib/haptics'
+import { useNativeNotifications } from '../hooks/useNativeNotifications'
 
 const SWIPE_COMMIT = 72
 const INTENT_SLOP = 12
@@ -25,6 +26,7 @@ export function AppShell() {
   const location = useLocation()
   const navigate = useNavigate()
   const currentIndex = tabIndexOf(location.pathname)
+  useNativeNotifications()
 
   const prevIndexRef = useRef(currentIndex)
   const [enterDir, setEnterDir] = useState<'tab-next' | 'tab-prev' | 'none'>('none')
@@ -36,7 +38,7 @@ export function AppShell() {
   useEffect(() => {
     const critical = notifications
       .filter((n) => n.severity === 'critical')
-      .map((n) => ({ id: n.deviceNotifyId ?? n.id, title: n.title, message: n.message }))
+      .map((n) => ({ id: n.deviceNotifyId ?? n.id, title: n.title, message: n.message, to: n.to }))
     notifyNewCriticalItems(critical)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

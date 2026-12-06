@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { AppNotification } from '../state/DataContext'
-import { isNotificationSupported, notificationPermission, requestNotificationPermission } from '../lib/deviceNotify'
+import { getNotificationPermission, isNotificationSupported, notificationPermission, requestNotificationPermission } from '../lib/deviceNotify'
+import { isNativeApp } from '../lib/nativeNotifications'
+import { REMINDER_PREFS_EVENT } from '../lib/reminders'
+import { ReminderSettingsCard } from './ReminderSettingsCard'
 import { SheetHandle } from './SheetHandle'
 
 function CloseIcon() {
@@ -173,11 +176,18 @@ export function NotificationsSheet({ open, notifications, onClose }: { open: boo
   const navigate = useNavigate()
   const [permission, setPermission] = useState(notificationPermission)
 
+  // بالأندرويد الإذن يُقرأ من النظام بشكل غير متزامن (وممكن يتغيّر من إعدادات الجوال).
+  useEffect(() => {
+    if (open) getNotificationPermission().then(setPermission)
+  }, [open])
+
   if (!open) return null
 
   async function enableDeviceNotifications() {
     const result = await requestNotificationPermission()
     setPermission(result)
+    // جدولة التذكيرات فور منح الإذن بدل انتظار أي تغيير بالبيانات.
+    if (result === 'granted') window.dispatchEvent(new Event(REMINDER_PREFS_EVENT))
   }
 
   return (
@@ -213,7 +223,9 @@ export function NotificationsSheet({ open, notifications, onClose }: { open: boo
               <div className="min-w-0 flex-1">
                 <div className="text-[12.5px] font-semibold">تنبيهات الجهاز</div>
                 <div className="text-[11px] text-[var(--color-text-3)]">
-                  {permission === 'denied' ? 'موقوفة من إعدادات المتصفح — فعّلها يدويًا من هناك' : 'فعّلها عشان توصلك إشعارات حقيقية بالجهاز'}
+                  {permission === 'denied'
+                    ? `موقوفة من إعدادات ${isNativeApp() ? 'الجوال' : 'المتصفح'} — فعّلها يدويًا من هناك`
+                    : 'فعّلها عشان توصلك إشعارات حقيقية بالجهاز'}
                 </div>
               </div>
               {permission !== 'denied' && (
@@ -233,6 +245,7 @@ export function NotificationsSheet({ open, notifications, onClose }: { open: boo
               تنبيهات الجهاز مفعّلة
             </div>
           )}
+          {isNativeApp() && permission === 'granted' && <ReminderSettingsCard />}
 
           {notifications.length === 0 ? (
             <div className="py-8 text-center text-[13px] text-[var(--color-text-3)]">لا توجد تنبيهات حاليًا — كل شيء تحت السيطرة</div>
